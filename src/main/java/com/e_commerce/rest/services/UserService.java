@@ -44,7 +44,6 @@ public class UserService {
         authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(user.getUsername(), user.getPassword()));
         System.out.println("Username has been found");
         UserDetails userDetails = customUserDetailService.loadUserByUsername(user.getUsername());
-
         return jwtUtil.generateToken(userDetails);
     }
 
