@@ -1,0 +1,207 @@
+package com.e_commerce.rest.services;
+
+import com.e_commerce.rest.dto.OrderItemRequestDTO;
+import com.e_commerce.rest.dto.OrderRequestDTO;
+import com.e_commerce.rest.dto.OrderResponseDTO;
+import com.e_commerce.rest.entity.Order;
+import com.e_commerce.rest.entity.Product;
+import com.e_commerce.rest.entity.User;
+import com.e_commerce.rest.exception.InsufficientStockException;
+import com.e_commerce.rest.exception.ResourceNotFoundException;
+import com.e_commerce.rest.repositories.OrderItemRepository;
+import com.e_commerce.rest.repositories.OrderRepository;
+import com.e_commerce.rest.repositories.ProductRepository;
+import com.e_commerce.rest.repositories.UserRepository;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.MockedStatic;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+public class OrderServiceTest {
+
+    @Mock
+    private OrderRepository orderRepository;
+
+    @Mock
+    private ProductRepository productRepository;
+
+    @Mock
+    private UserRepository userRepository;
+
+    @Mock
+    private OrderItemRepository orderItemRepository;
+
+    @InjectMocks
+    private OrderService orderService;
+
+
+
+    @Test
+    void getMyOrders_shouldReturnEmptyList_whenOrderNotFound() {
+        try(MockedStatic<SecurityContextHolder> mockedHolder =
+                mockStatic(SecurityContextHolder.class)) {
+            SecurityContext securityContext = mock(SecurityContext.class);
+            Authentication authentication = mock(Authentication.class);
+
+            mockedHolder.when(SecurityContextHolder::getContext).thenReturn((securityContext));
+            when(securityContext.getAuthentication()).thenReturn(authentication);
+            when(authentication.getName()).thenReturn("testuser");
+
+
+            User user = new User();
+            user.setUsername("testuser");
+            when(userRepository.findUserByUsername("testuser")).thenReturn(Optional.of(user));
+            List<OrderResponseDTO> result = orderService.getMyOrders();
+
+            assertTrue(result.isEmpty());
+        }
+    }
+
+
+    @Test
+    void getMyOrders_shouldReturnListOfOrders_whenUserOwnsOrders() {
+        try(MockedStatic<SecurityContextHolder> mockHolder = mockStatic(SecurityContextHolder.class)) {
+            SecurityContext securityContext = mock(SecurityContext.class);
+            Authentication authentication = mock(Authentication.class);
+
+            mockHolder.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            when(securityContext.getAuthentication()).thenReturn(authentication);
+            when(authentication.getName()).thenReturn("testuser");
+
+
+            User user = new User();
+            user.setUsername("testuser");
+
+            Order order = new Order();
+            Long orderId = 1L;
+            order.setOrderId(orderId);
+
+            when(userRepository.findUserByUsername("testuser")).thenReturn(Optional.of(user));
+            order.setItems(new ArrayList<>());
+
+            when(orderRepository.findByUser_Username("testuser")).thenReturn(List.of(order));
+            List<OrderResponseDTO> result = orderService.getMyOrders();
+
+            assertEquals(1, result.size());
+
+        }
+
+    }
+
+
+    @Test
+    void purchase_shouldThrowException_productNotFound() {
+        try(MockedStatic<SecurityContextHolder> mockHolder = mockStatic(SecurityContextHolder.class)) {
+            SecurityContext securityContext= mock(SecurityContext.class);
+            Authentication authentication = mock(Authentication.class);
+
+            mockHolder.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            when(securityContext.getAuthentication()).thenReturn(authentication);
+            when(authentication.getName()).thenReturn("usertest");
+
+            User user = new User();
+            user.setUsername("usertest");
+
+            Long fakeProdId = 99L;
+
+            OrderItemRequestDTO item = new OrderItemRequestDTO(fakeProdId, 2);
+            OrderRequestDTO requestDTO = new OrderRequestDTO(List.of(item));
+
+            when(userRepository.findUserByUsername("usertest")).thenReturn(Optional.of(user));
+            when(productRepository.findById(fakeProdId)).thenReturn(Optional.empty());
+
+            assertThrows(ResourceNotFoundException.class, () -> {
+                orderService.purchase(requestDTO);
+            });
+
+        }
+    }
+
+    @Test
+    void purchase_shouldThrowException_userOrderedMoreThanStockQuantity() {
+        try(MockedStatic<SecurityContextHolder> mockHolder = mockStatic(SecurityContextHolder.class)) {
+            SecurityContext securityContext = mock(SecurityContext.class);
+            Authentication authentication = mock(Authentication.class);
+
+            mockHolder.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            when(securityContext.getAuthentication()).thenReturn(authentication);
+            when(authentication.getName()).thenReturn("usertest");
+
+            User user = new User();
+            user.setUsername("usertest");
+
+            Long prodId = 1L;
+
+            Product product = new Product();
+            product.setProductId(prodId);
+            product.setStockQuantity(1);
+
+            OrderItemRequestDTO item = new OrderItemRequestDTO(prodId, 2);
+            OrderRequestDTO orderRequestDTO = new OrderRequestDTO(List.of(item));
+
+
+            when(userRepository.findUserByUsername("usertest")).thenReturn(Optional.of(user));
+            when(productRepository.findById(prodId)).thenReturn(Optional.of(product));
+
+            assertThrows(InsufficientStockException.class, () -> {
+                orderService.purchase(orderRequestDTO);
+            });
+
+        }
+    }
+
+    @Test
+    void purchase_shouldReturnOrder() {
+        try(MockedStatic<SecurityContextHolder> mockHolder = mockStatic(SecurityContextHolder.class)) {
+            SecurityContext securityContext = mock(SecurityContext.class);
+            Authentication authentication = mock(Authentication.class);
+
+            mockHolder.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            when(securityContext.getAuthentication()).thenReturn(authentication);
+            when(authentication.getName()).thenReturn("usertest");
+
+
+            User user = new User();
+            user.setUsername("usertest");
+
+            Long prodId = 1L;
+
+            Product product = new Product();
+            product.setProductId(prodId);
+            product.setStockQuantity(10);
+            product.setProductPrice(10);
+
+            OrderItemRequestDTO item = new OrderItemRequestDTO(prodId, 2);
+            OrderRequestDTO orderRequestDTO = new OrderRequestDTO(List.of(item));
+
+            Long orderId = 1L;
+            Order order = new Order();
+            order.setOrderId(orderId);
+            order.setUser(user);
+            order.setTotalPrice(product.getProductPrice() * 2);
+
+            when(userRepository.findUserByUsername("usertest")).thenReturn(Optional.of(user));
+            when(productRepository.findById(prodId)).thenReturn(Optional.of(product));
+
+            OrderResponseDTO result = orderService.purchase(orderRequestDTO);
+            assertNotNull(result);
+            assertEquals(20, result.totalPrice());
+
+            verify(orderRepository).save(any());
+
+        }
+    }
+}
