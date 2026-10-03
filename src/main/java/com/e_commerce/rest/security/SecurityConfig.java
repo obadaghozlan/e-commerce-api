@@ -42,8 +42,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(
                         auth -> auth.requestMatchers("/api/auth/**").permitAll()
                                         .requestMatchers(HttpMethod.POST, "/api/product/**").hasRole("ADMIN")
-                                        .requestMatchers(HttpMethod.PUT, "/api/products/**").hasRole("ADMIN")
-                                        .requestMatchers(HttpMethod.DELETE, "/api/products/**").hasRole("ADMIN")
+                                        .requestMatchers(HttpMethod.PUT, "/api/product/**").hasRole("ADMIN")
+                                        .requestMatchers(HttpMethod.DELETE, "/api/product/**").hasRole("ADMIN")
                                         .requestMatchers(HttpMethod.POST, "/api/categories/**").hasRole("ADMIN")
                                         .requestMatchers(HttpMethod.PUT, "/api/categories/**").hasRole("ADMIN")
                                         .requestMatchers(HttpMethod.DELETE, "/api/categories/**").hasRole("ADMIN")
