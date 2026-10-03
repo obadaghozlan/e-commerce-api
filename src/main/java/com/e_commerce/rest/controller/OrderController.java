@@ -36,7 +36,7 @@ public class OrderController {
 
 
 
-    @PutMapping("/orders/{id}/status")
+    @PutMapping("/{id}/status")
     public ResponseEntity<Order> updateStatus (@PathVariable Long id, Status newStatus) {
         orderService.updateStatus(id, newStatus);
         return new ResponseEntity<>(HttpStatus.OK);
