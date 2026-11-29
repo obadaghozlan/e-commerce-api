@@ -1,11 +1,12 @@
 package com.e_commerce.rest.controller;
 
 import com.e_commerce.rest.Status;
-import com.e_commerce.rest.dto.OrderItemRequestDTO;
-import com.e_commerce.rest.dto.OrderRequestDTO;
-import com.e_commerce.rest.dto.OrderResponseDTO;
+import com.e_commerce.rest.dto.orderDTO.OrderRequestDTO;
+import com.e_commerce.rest.dto.orderDTO.OrderResponseDTO;
+import com.e_commerce.rest.dto.orderDTO.UpdateStatusRequestDTO;
 import com.e_commerce.rest.entity.Order;
 import com.e_commerce.rest.services.OrderService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -29,7 +30,7 @@ public class OrderController {
 
 
     @PostMapping("/purchase")
-    public ResponseEntity<OrderResponseDTO> purchase(@RequestBody OrderRequestDTO orderReq) {
+    public ResponseEntity<OrderResponseDTO> purchase(@Valid @RequestBody OrderRequestDTO orderReq) {
         OrderResponseDTO responseDTO = orderService.purchase(orderReq);
         return new ResponseEntity<>(responseDTO, HttpStatus.CREATED);
     }
@@ -37,9 +38,8 @@ public class OrderController {
 
 
     @PutMapping("/{id}/status")
-    public ResponseEntity<Order> updateStatus (@PathVariable Long id, Status newStatus) {
-        orderService.updateStatus(id, newStatus);
-        return new ResponseEntity<>(HttpStatus.OK);
+    public ResponseEntity<OrderResponseDTO> updateStatus (@PathVariable Long id, @Valid @RequestBody UpdateStatusRequestDTO statusDTO) {
+        return ResponseEntity.ok(orderService.updateStatus(id, statusDTO));
 
     }
 }

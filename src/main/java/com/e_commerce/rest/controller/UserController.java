@@ -1,13 +1,14 @@
 package com.e_commerce.rest.controller;
 
 
-import com.e_commerce.rest.entity.User;
+import com.e_commerce.rest.dto.authDTO.LoginRequestDTO;
+import com.e_commerce.rest.dto.authDTO.RegisterRequestDTO;
+import com.e_commerce.rest.dto.authDTO.LoginResponseDTO;
 import com.e_commerce.rest.services.UserService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api")
@@ -20,15 +21,14 @@ public class UserController {
     }
 
     @PostMapping("/auth/register")
-    public ResponseEntity<String> RegisterUser(@RequestBody User user) {
+    public ResponseEntity<String> RegisterUser(@Valid @RequestBody  RegisterRequestDTO user) {
         userService.registerUser(user);
         return new ResponseEntity<>("User registered successfully",HttpStatus.CREATED);
     }
 
     @PostMapping("/auth/login")
-    public ResponseEntity<String> loginUser(@RequestBody User user) {
-        String token = userService.loginUser(user);
-        return ResponseEntity.ok(token);
+    public ResponseEntity<LoginResponseDTO> loginUser(@Valid @RequestBody  LoginRequestDTO user) {
+        return ResponseEntity.ok(userService.loginUser(user));
     }
 
 }

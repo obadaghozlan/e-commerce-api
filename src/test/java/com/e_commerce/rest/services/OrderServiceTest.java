@@ -1,8 +1,11 @@
 package com.e_commerce.rest.services;
 
-import com.e_commerce.rest.dto.OrderItemRequestDTO;
-import com.e_commerce.rest.dto.OrderRequestDTO;
-import com.e_commerce.rest.dto.OrderResponseDTO;
+import com.e_commerce.rest.Status;
+import com.e_commerce.rest.dto.orderDTO.UpdateStatusRequestDTO;
+import com.e_commerce.rest.entity.OrderItem;
+import com.e_commerce.rest.dto.orderDTO.OrderItemRequestDTO;
+import com.e_commerce.rest.dto.orderDTO.OrderRequestDTO;
+import com.e_commerce.rest.dto.orderDTO.OrderResponseDTO;
 import com.e_commerce.rest.entity.Order;
 import com.e_commerce.rest.entity.Product;
 import com.e_commerce.rest.entity.User;
@@ -203,5 +206,38 @@ public class OrderServiceTest {
             verify(orderRepository).save(any());
 
         }
+    }
+
+    @Test
+    void updateStatus_shouldSaveNewStatus_andReturnProductIds() {
+        Product product = new Product();
+        product.setProductId(7L);
+        product.setProductName("Bottle");
+
+        OrderItem item = new OrderItem();
+        item.setId(99L);
+        item.setProduct(product);
+        item.setQuantity(2);
+
+        Order order = new Order();
+        order.setOrderId(1L);
+        order.setStatus(Status.PREPARATION);
+        order.setItems(List.of(item));
+
+        when(orderRepository.findById(1L)).thenReturn(Optional.of(order));
+
+        OrderResponseDTO result = orderService.updateStatus(1L, new UpdateStatusRequestDTO(Status.TRANSIT));
+
+        verify(orderRepository).save(order);
+        assertEquals(Status.TRANSIT, result.status());
+        assertEquals(7L, result.listItems().get(0).productId());
+    }
+
+    @Test
+    void updateStatus_shouldThrowException_whenOrderNotFound() {
+        when(orderRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class,
+                () -> orderService.updateStatus(99L, new UpdateStatusRequestDTO(Status.TRANSIT)));
     }
 }

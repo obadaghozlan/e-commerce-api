@@ -1,4 +1,4 @@
-package com.e_commerce.rest.dto;
+package com.e_commerce.rest.dto.orderDTO;
 
 import com.e_commerce.rest.Status;
 

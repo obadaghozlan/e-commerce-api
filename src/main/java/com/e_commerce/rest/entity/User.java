@@ -27,6 +27,7 @@ public class User implements UserDetails {
     private Long id;
     private String name;
     private String lastName;
+    @Column(unique = true)
     private String username;
     private String password;
     @Enumerated(EnumType.STRING)

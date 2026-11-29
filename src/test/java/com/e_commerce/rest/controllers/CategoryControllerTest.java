@@ -43,14 +43,14 @@ public class CategoryControllerTest {
 
 
     @Test
-    void getCategories_shouldReturnForbidden_sinceUserIsNotLoggedIn() throws Exception {
+    void getCategories_shouldReturnUnauthorized_sinceUserIsNotLoggedIn() throws Exception {
         Category category = new Category();
         category.setName("test category");
 
         when(categorieService.getCategories()).thenReturn(List.of(category));
 
         mockMvc.perform(get("/api/categories"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
 
     }
 

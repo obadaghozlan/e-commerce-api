@@ -1,10 +1,11 @@
 package com.e_commerce.rest.controllers;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import com.e_commerce.rest.Status;
 import com.e_commerce.rest.controller.OrderController;
-import com.e_commerce.rest.dto.OrderRequestDTO;
-import com.e_commerce.rest.dto.OrderResponseDTO;
-import com.e_commerce.rest.entity.Order;
+import com.e_commerce.rest.dto.orderDTO.OrderResponseDTO;
 import com.e_commerce.rest.security.CustomUserDetailService;
 import com.e_commerce.rest.security.JwtUtil;
 import com.e_commerce.rest.security.SecurityConfig;
@@ -22,6 +23,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -46,13 +48,13 @@ public class OrderControllerTest {
 
 
     @Test
-    void getMyOrders_shouldReturnForbidden_sinceUserIsNotLoggedIn() throws Exception {
+    void getMyOrders_shouldReturnUnauthorized_sinceUserIsNotLoggedIn() throws Exception {
         OrderResponseDTO orderResponseDTO = new OrderResponseDTO(1L, 10.0, Status.PREPARATION, LocalDate.now(), List.of());
 
         when(orderService.getMyOrders()).thenReturn(List.of(orderResponseDTO));
 
         mockMvc.perform(get("/api/orders/my-orders"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -68,12 +70,12 @@ public class OrderControllerTest {
     }
 
     @Test
-    void purchase_shouldReturnForbidden_sinceUserIsNotLoggedIn() throws Exception {
+    void purchase_shouldReturnUnauthorized_sinceUserIsNotLoggedIn() throws Exception {
 
         OrderResponseDTO orderResponseDTO = new OrderResponseDTO(1L, 10.0, Status.PREPARATION, LocalDate.now(), List.of());
         when(orderService.purchase(any())).thenReturn(orderResponseDTO);
         mockMvc.perform(post("/api/orders/purchase"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
 
     }
 
@@ -87,35 +89,111 @@ public class OrderControllerTest {
 
         mockMvc.perform(post("/api/orders/purchase")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"items\": []}"))
+                        .content("{\"items\": [{\"productId\": 1, \"quantity\": 2}]}"))
                         .andExpect(status().isCreated())
                         .andExpect(jsonPath("$.totalPrice").value(10.0));
     }
 
     @Test
-    @WithMockUser(roles = "USER")
-    void updateStatus_shouldReturnForbidden_sinceUserIsNotAdmin() throws Exception {
-        Order order = new Order();
-
-
-        when(orderService.updateStatus(any(), any())).thenReturn(order);
-
-        mockMvc.perform(put("/api/orders/1/status"))
-                .andExpect(status().isForbidden());
+    @WithMockUser(username = "bob")
+    void purchase_shouldReturnBadRequest_whenItemsAreMissing() throws Exception {
+        assertPurchaseRejected("{}");
     }
 
+    @Test
+    @WithMockUser(username = "bob")
+    void purchase_shouldReturnBadRequest_whenItemsAreEmpty() throws Exception {
+        assertPurchaseRejected("{\"items\": []}");
+    }
+
+    @Test
+    @WithMockUser(username = "bob")
+    void purchase_shouldReturnBadRequest_whenQuantityIsNegative() throws Exception {
+        assertPurchaseRejected("{\"items\": [{\"productId\": 1, \"quantity\": -5}]}");
+    }
+
+    @Test
+    @WithMockUser(username = "bob")
+    void purchase_shouldReturnBadRequest_whenQuantityIsZero() throws Exception {
+        assertPurchaseRejected("{\"items\": [{\"productId\": 1, \"quantity\": 0}]}");
+    }
+
+    @Test
+    @WithMockUser(username = "bob")
+    void purchase_shouldReturnBadRequest_whenProductIdIsMissing() throws Exception {
+        assertPurchaseRejected("{\"items\": [{\"quantity\": 1}]}");
+    }
+
+    @Test
+    @WithMockUser(username = "bob")
+    void purchase_shouldReturnBadRequest_whenItemIsNull() throws Exception {
+        assertPurchaseRejected("{\"items\": [null]}");
+    }
+
+    private void assertPurchaseRejected(String body) throws Exception {
+        mockMvc.perform(post("/api/orders/purchase")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(orderService);
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void updateStatus_shouldReturnForbidden_sinceUserIsNotAdmin() throws Exception {
+        mockMvc.perform(put("/api/orders/1/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"TRANSIT\"}"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(orderService);
+    }
 
     @Test
     @WithMockUser(roles = "ADMIN")
-    void updateStatus_shouldReturnOk_sinceLoggedInUserIsAdmin() throws Exception {
-        Order order = new Order();
-        order.setStatus(Status.TRANSIT);
+    void updateStatus_shouldReturnUpdatedOrder_sinceLoggedInUserIsAdmin() throws Exception {
+        when(orderService.updateStatus(any(), any()))
+                .thenReturn(new OrderResponseDTO(1L, 10.0, Status.TRANSIT, LocalDate.now(), List.of()));
 
-        when(orderService.updateStatus(any(), any())).thenReturn(order);
-
-        mockMvc.perform(put("/api/orders/1/status" ))
-                .andExpect(status().isOk());
-
+        mockMvc.perform(put("/api/orders/1/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"TRANSIT\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("TRANSIT"));
     }
 
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void updateStatus_shouldReturnBadRequest_whenStatusIsMissing() throws Exception {
+        mockMvc.perform(put("/api/orders/1/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(orderService);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void updateStatus_shouldReturnBadRequestWithoutInternalDetails_whenStatusIsUnknown() throws Exception {
+        mockMvc.perform(put("/api/orders/1/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"SHIPPED\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(not(containsString("com.e_commerce"))));
+
+        verifyNoInteractions(orderService);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void updateStatus_shouldReturnBadRequest_whenIdIsNotANumber() throws Exception {
+        mockMvc.perform(put("/api/orders/abc/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"TRANSIT\"}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(orderService);
+    }
 }

@@ -1,12 +1,17 @@
 package com.e_commerce.rest.services;
 
 import com.e_commerce.rest.Role;
+import com.e_commerce.rest.dto.authDTO.LoginRequestDTO;
+import com.e_commerce.rest.dto.authDTO.LoginResponseDTO;
+import com.e_commerce.rest.dto.authDTO.RegisterRequestDTO;
 import com.e_commerce.rest.entity.User;
+import com.e_commerce.rest.exception.UsernameAlreadyExistsException;
 import com.e_commerce.rest.repositories.UserRepository;
 import com.e_commerce.rest.security.CustomUserDetailService;
 import com.e_commerce.rest.security.JwtUtil;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -15,8 +20,6 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
-
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -42,74 +45,59 @@ public class UserServiceTest {
     @InjectMocks
     private UserService userService;
 
+    private final RegisterRequestDTO registerRequest =
+            new RegisterRequestDTO("Test", "User", "usertest", "passwordtest123");
+
+    private final LoginRequestDTO loginRequest =
+            new LoginRequestDTO("usertest", "passwordtest123");
+
     @Test
-    void registerUser_shouldEncodePassword() {
-        User user = new User();
-        user.setPassword("1234");
+    void registerUser_shouldSaveNewUserWithEncodedPasswordAndUserRole() {
+        when(passwordEncoder.encode("passwordtest123")).thenReturn("hashed_password");
 
-        when(passwordEncoder.encode("1234")).thenReturn("hashed_password");
+        userService.registerUser(registerRequest);
 
-        userService.registerUser(user);
-        assertEquals("hashed_password", user.getPassword());
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(captor.capture());
+        User saved = captor.getValue();
 
+        assertNull(saved.getId());
+        assertEquals("Test", saved.getName());
+        assertEquals("User", saved.getLastName());
+        assertEquals("usertest", saved.getUsername());
+        assertEquals("hashed_password", saved.getPassword());
+        assertEquals(Role.USER, saved.getRole());
     }
 
     @Test
-    void registerUser_shouldAlwaysAssignAsRoleUser() {
-        User user = new User();
-        user.setRole(Role.ADMIN);
+    void registerUser_shouldThrowAndNotSave_whenUsernameIsTaken() {
+        when(userRepository.existsByUsername("usertest")).thenReturn(true);
 
-        userService.registerUser(user);
+        assertThrows(UsernameAlreadyExistsException.class, () -> userService.registerUser(registerRequest));
 
-        assertEquals(Role.USER, user.getRole());
+        verify(userRepository, never()).save(any());
     }
-
-    @Test
-    void registerUser_makeSureSaveIsCalled() {
-        User user = new User();
-        userService.registerUser(user);
-        verify(userRepository).save(user);
-    }
-
 
     @Test
     void loginUser_shouldThrowException_whenCredentialsAreWrong() {
+        when(authenticationManager.authenticate(any()))
+                .thenThrow(new BadCredentialsException("Bad Credentials"));
 
-        String username = "usertest";
-        String password = "passwordtest";
+        assertThrows(BadCredentialsException.class, () -> userService.loginUser(loginRequest));
 
-        User user = new User();
-        user.setUsername(username);
-        user.setPassword(password);
-
-
-        when(authenticationManager.authenticate(any())).
-                thenThrow(new BadCredentialsException("Bad Credentials"));
-
-        assertThrows(BadCredentialsException.class, () -> {
-            userService.loginUser(user);
-        });
+        verify(jwtUtil, never()).generateToken(any());
     }
 
     @Test
     void loginUser_shouldReturnToken() {
-
-        User user = new User();
-        user.setUsername("usertest");
-        user.setPassword("passwordtest");
-
         UserDetails userDetails = mock(UserDetails.class);
 
-        when(authenticationManager.authenticate(any()))
-                .thenReturn(mock(Authentication.class));
+        when(authenticationManager.authenticate(any())).thenReturn(mock(Authentication.class));
         when(customUserDetailService.loadUserByUsername("usertest")).thenReturn(userDetails);
         when(jwtUtil.generateToken(userDetails)).thenReturn("fake-jwt-token");
 
-        String result = userService.loginUser(user);
+        LoginResponseDTO result = userService.loginUser(loginRequest);
 
-        assertNotNull(result);
-        assertEquals("fake-jwt-token", result);
+        assertEquals("fake-jwt-token", result.token());
     }
-
-
 }

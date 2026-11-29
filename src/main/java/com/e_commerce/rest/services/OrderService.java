@@ -2,10 +2,10 @@ package com.e_commerce.rest.services;
 
 
 import com.e_commerce.rest.Status;
-import com.e_commerce.rest.dto.OrderItemRequestDTO;
-import com.e_commerce.rest.dto.OrderItemResponseDTO;
-import com.e_commerce.rest.dto.OrderRequestDTO;
-import com.e_commerce.rest.dto.OrderResponseDTO;
+import com.e_commerce.rest.dto.orderDTO.OrderItemResponseDTO;
+import com.e_commerce.rest.dto.orderDTO.OrderRequestDTO;
+import com.e_commerce.rest.dto.orderDTO.OrderResponseDTO;
+import com.e_commerce.rest.dto.orderDTO.UpdateStatusRequestDTO;
 import com.e_commerce.rest.entity.Order;
 import com.e_commerce.rest.entity.OrderItem;
 import com.e_commerce.rest.entity.Product;
@@ -20,7 +20,6 @@ import jakarta.transaction.Transactional;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.ResourceAccessException;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -48,21 +47,7 @@ public class OrderService {
         User user = userRepository.findUserByUsername(username).
                 orElseThrow(() -> new UsernameNotFoundException("User not found"));
         List<Order> response = orderRepository.findByUser_Username(user.getUsername());
-        return response.stream().map(order -> {
-            List<OrderItemResponseDTO> itemDTOs = order.getItems().stream()
-                    .map(a -> new OrderItemResponseDTO(a.getProduct().getProductId(),
-                            a.getProduct().getProductName(),
-                            a.getQuantity(),
-                            a.getPriceAtPurchase()))
-            .toList();
-            return new OrderResponseDTO(
-                    order.getOrderId(),
-                    order.getTotalPrice(),
-                    order.getStatus(),
-                    order.getTimeStamp(),
-                    itemDTOs
-            );
-        }).toList();
+        return response.stream().map(this:: responseDTO).toList();
     }
 
 
@@ -102,26 +87,28 @@ public class OrderService {
 
         orderRepository.save(order);
 
-        List<OrderItemResponseDTO> response = orders.stream().map(a -> new OrderItemResponseDTO(
-                a.getProduct().getProductId(),
-                a.getProduct().getProductName(),
-                a.getQuantity(),
-                a.getPriceAtPurchase()
-        )).toList();
-
-
-        return new OrderResponseDTO(order.getOrderId(), order.getTotalPrice(), order.getStatus(), order.getTimeStamp(), response);
+        return responseDTO(order);
     }
 
-    public Order updateStatus(Long id, Status newStatus) {
+    @Transactional
+    public OrderResponseDTO updateStatus(Long id, UpdateStatusRequestDTO statusDTO) {
 
         Order order = orderRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Order does not exist"));
 
-        order.setStatus(newStatus);
+        order.setStatus(statusDTO.status());
         orderRepository.save(order);
 
-        return order;
+        return responseDTO(order);
 
 
+    }
+
+    private OrderResponseDTO responseDTO (Order order) {
+        List<OrderItemResponseDTO> orderItemResponseDTOS = order.getItems()
+                .stream()
+                .map(e -> new OrderItemResponseDTO(e.getProduct().getProductId(), e.getProduct().getProductName(), e.getQuantity(), e.getPriceAtPurchase())).toList();
+
+        return new OrderResponseDTO(order.getOrderId(), order.getTotalPrice(), order.getStatus(),
+                order.getTimeStamp(), orderItemResponseDTOS);
     }
 }

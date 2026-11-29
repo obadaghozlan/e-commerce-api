@@ -55,13 +55,13 @@ public class ProductControllerTest {
     }
 
     @Test
-    void getProducts_shouldReturnForbidden_whenUserNotLoggedIn() throws Exception {
+    void getProducts_shouldReturnUnauthorized_whenUserNotLoggedIn() throws Exception {
         Product product = new Product();
         product.setProductName("Bottle");
         when(productService.getProducts()).thenReturn(List.of(product));
 
         mockMvc.perform(get("/api/product/products"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

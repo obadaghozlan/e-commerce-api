@@ -1,7 +1,11 @@
 package com.e_commerce.rest.services;
 
 import com.e_commerce.rest.Role;
+import com.e_commerce.rest.dto.authDTO.LoginRequestDTO;
+import com.e_commerce.rest.dto.authDTO.RegisterRequestDTO;
+import com.e_commerce.rest.dto.authDTO.LoginResponseDTO;
 import com.e_commerce.rest.entity.User;
+import com.e_commerce.rest.exception.UsernameAlreadyExistsException;
 import com.e_commerce.rest.repositories.UserRepository;
 import com.e_commerce.rest.security.CustomUserDetailService;
 import com.e_commerce.rest.security.JwtUtil;
@@ -10,8 +14,6 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-
-import java.util.List;
 
 @Service
 public class UserService {
@@ -33,18 +35,30 @@ public class UserService {
         this.jwtUtil = jwtUtil;
     }
 
-    public void registerUser (User user) {
-        user.setPassword(passwordEncoder.encode(user.getPassword()));
+    public String registerUser (RegisterRequestDTO userRequest) {
+
+        if(userRepository.existsByUsername(userRequest.username())) {
+            throw new UsernameAlreadyExistsException("Username already exist, please Pick another one");
+        }
+
+        User user = new User();
+        user.setName(userRequest.name());
+        user.setLastName(userRequest.lastName());
+        user.setUsername(userRequest.username());
         user.setRole(Role.USER);
+        user.setPassword(passwordEncoder.encode(userRequest.password()));
+
+
         userRepository.save(user);
-        System.out.println("User " + user.getUsername() + " has been registered");
+        return "User " + userRequest.username() + " has been registered";
     }
 
-    public String loginUser(User user){
-        authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(user.getUsername(), user.getPassword()));
-        System.out.println("Username has been found");
-        UserDetails userDetails = customUserDetailService.loadUserByUsername(user.getUsername());
-        return jwtUtil.generateToken(userDetails);
+    public LoginResponseDTO loginUser(LoginRequestDTO userRequest){
+        authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(userRequest.username(), userRequest.password()));
+        UserDetails userDetails = customUserDetailService.loadUserByUsername(userRequest.username());
+        String token =  jwtUtil.generateToken(userDetails);
+
+        return new LoginResponseDTO(token);
     }
 
 
