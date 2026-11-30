@@ -1,4 +1,5 @@
 # E-Commerce REST API
+![CI](https://github.com/obadaghozlan/e-commerce-api/actions/workflows/ci.yml/badge.svg)
 
 A RESTful e-commerce backend built with Spring Boot. Includes JWT authentication, role-based access control, product and category management, and a full order placement flow with stock validation.
 
