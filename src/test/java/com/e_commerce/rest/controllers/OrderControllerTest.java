@@ -1,5 +1,6 @@
 package com.e_commerce.rest.controllers;
 
+import org.springframework.dao.OptimisticLockingFailureException;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -195,5 +196,16 @@ public class OrderControllerTest {
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(orderService);
+    }
+
+    @Test
+    @WithMockUser(username = "bob")
+    void purchase_shouldReturnConflict_whenStockChangedMeanwhile() throws Exception {
+        when(orderService.purchase(any())).thenThrow(new OptimisticLockingFailureException("stale"));
+
+        mockMvc.perform(post("/api/orders/purchase")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\": [{\"productId\": 1, \"quantity\": 1}]}"))
+                .andExpect(status().isConflict());
     }
 }

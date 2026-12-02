@@ -1,0 +1,57 @@
+package com.e_commerce.rest.repositories;
+
+import com.e_commerce.rest.entity.Product;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.dao.OptimisticLockingFailureException;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+@DataJpaTest
+public class ProductRepositoryTest {
+
+    @Autowired
+    private ProductRepository productRepository;
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    @Test
+    void save_shouldRejectStaleStockUpdate() {
+        Product product = new Product();
+        product.setProductName("Bottle");
+        product.setStockQuantity(1);
+        Long id = productRepository.saveAndFlush(product).getProductId();
+        entityManager.clear();
+
+        // two customers read the same product while one item is left
+        Product first = productRepository.findById(id).orElseThrow();
+        entityManager.detach(first);
+        Product second = productRepository.findById(id).orElseThrow();
+        entityManager.detach(second);
+
+        first.setStockQuantity(0);
+        productRepository.saveAndFlush(first);
+        entityManager.clear();
+
+        second.setStockQuantity(0);
+        assertThrows(OptimisticLockingFailureException.class, () -> productRepository.saveAndFlush(second));
+    }
+
+    @Test
+    void save_shouldIncreaseVersion_whenProductChanges() {
+        Product product = new Product();
+        product.setStockQuantity(5);
+        Product saved = productRepository.saveAndFlush(product);
+        long versionBefore = saved.getVersion();
+
+        saved.setStockQuantity(4);
+        productRepository.saveAndFlush(saved);
+
+        assertEquals(versionBefore + 1, saved.getVersion());
+    }
+}

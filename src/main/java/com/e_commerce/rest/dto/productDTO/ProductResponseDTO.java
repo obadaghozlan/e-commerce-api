@@ -1,0 +1,13 @@
+package com.e_commerce.rest.dto.productDTO;
+
+import com.e_commerce.rest.entity.Category;
+
+import java.util.List;
+
+public record ProductResponseDTO(Long id,
+                                 String productName,
+                                 Double productPrice,
+                                 Integer stockQuantity,
+                                 String description,
+                                 List<String> categories) {
+}

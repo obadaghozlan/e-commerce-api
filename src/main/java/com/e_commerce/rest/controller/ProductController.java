@@ -1,8 +1,11 @@
 package com.e_commerce.rest.controller;
 
 
+import com.e_commerce.rest.dto.productDTO.ProductRequestDTO;
+import com.e_commerce.rest.dto.productDTO.ProductResponseDTO;
 import com.e_commerce.rest.entity.Product;
 import com.e_commerce.rest.services.ProductService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -21,25 +24,24 @@ public class ProductController {
     }
 
     @GetMapping("/products")
-    public List<Product> getProducts () {
+    public List<ProductResponseDTO> getProducts () {
         return productService.getProducts();
     }
 
     @PostMapping("/products")
-    public ResponseEntity<Product> createProduct(@RequestBody Product product) {
-        System.out.println(">>> POST /products was called! " + product.getProductName());
-        Product savedProduct = productService.createProduct(product);
+    public ResponseEntity<ProductResponseDTO> createProduct(@Valid @RequestBody ProductRequestDTO productRequestDTO) {
+        ProductResponseDTO savedProduct = productService.createProduct(productRequestDTO);
         return new ResponseEntity<>(savedProduct, HttpStatus.CREATED);
     }
 
-    @PutMapping("/products")
-    public ResponseEntity<Product> updateProduct(@RequestBody Product product) {
-        productService.updateProduct(product);
-        return new ResponseEntity<>(HttpStatus.CREATED);
+    @PutMapping("/products/{id}")
+    public ResponseEntity<ProductResponseDTO> updateProduct(@PathVariable Long id, @Valid @RequestBody ProductRequestDTO productRequestDTO) {
+        ProductResponseDTO updatedProduct = productService.updateProduct(id, productRequestDTO);
+        return new ResponseEntity<>(updatedProduct,HttpStatus.OK);
     }
 
     @DeleteMapping("/products/{id}")
-    public ResponseEntity<Product> deleteProduct(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteProduct(@PathVariable Long id) {
         productService.deleteProduct(id);
         return new ResponseEntity<>(HttpStatus.OK);
     }

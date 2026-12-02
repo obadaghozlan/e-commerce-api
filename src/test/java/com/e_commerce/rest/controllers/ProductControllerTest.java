@@ -1,16 +1,16 @@
 package com.e_commerce.rest.controllers;
 
 import com.e_commerce.rest.controller.ProductController;
-import com.e_commerce.rest.entity.Product;
+import com.e_commerce.rest.dto.productDTO.ProductResponseDTO;
 import com.e_commerce.rest.security.CustomUserDetailService;
 import com.e_commerce.rest.security.JwtUtil;
 import com.e_commerce.rest.security.SecurityConfig;
 import com.e_commerce.rest.services.ProductService;
-import org.springframework.http.MediaType;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -18,6 +18,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -39,108 +41,133 @@ public class ProductControllerTest {
     @MockitoBean
     private CustomUserDetailService customUserDetailService;
 
+    private static final String VALID_PRODUCT =
+            "{\"productName\": \"Bottle\", \"productPrice\": 10.0, \"stockQuantity\": 5, \"categoryIds\": [1]}";
+
+    private final ProductResponseDTO bottle =
+            new ProductResponseDTO(1L, "Bottle", 10.0, 5, "A bottle", List.of("Sports"));
 
     @Test
     @WithMockUser
-    void getProduct_ShouldReturnAllProducts() throws Exception {
-
-        Product fakeProduct = new Product();
-        fakeProduct.setProductName("Bottle");
-        when(productService.getProducts()).thenReturn(List.of(fakeProduct));
+    void getProducts_shouldReturnAllProducts() throws Exception {
+        when(productService.getProducts()).thenReturn(List.of(bottle));
 
         mockMvc.perform(get("/api/product/products"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].productName").value("Bottle"));
-
+                .andExpect(jsonPath("$[0].productName").value("Bottle"))
+                .andExpect(jsonPath("$[0].categories[0]").value("Sports"))
+                .andExpect(jsonPath("$[0].version").doesNotExist());
     }
 
     @Test
     void getProducts_shouldReturnUnauthorized_whenUserNotLoggedIn() throws Exception {
-        Product product = new Product();
-        product.setProductName("Bottle");
-        when(productService.getProducts()).thenReturn(List.of(product));
-
         mockMvc.perform(get("/api/product/products"))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
     @WithMockUser(roles = "USER")
-    void createProduct_shouldBlockTheUsersRequest_onlyAdminAccess() throws Exception{
-
-        Product product = new Product();
-        product.setProductName("Bottle");
-
+    void createProduct_shouldReturnForbidden_whenUserIsNotAdmin() throws Exception {
         mockMvc.perform(post("/api/product/products")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"productName\": \"Test\"}"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_PRODUCT))
                 .andExpect(status().isForbidden());
 
+        verifyNoInteractions(productService);
     }
 
     @Test
     @WithMockUser(roles = "ADMIN")
-    void createProduct_shouldReturnIsCreated_sinceAdminIsLoggedIn() throws Exception{
-
-        Product product = new Product();
-        product.setProductName("Admin Product");
-
-        when(productService.createProduct(any())).thenReturn(product);
+    void createProduct_shouldReturnCreated_whenAdminSendsValidProduct() throws Exception {
+        when(productService.createProduct(any())).thenReturn(bottle);
 
         mockMvc.perform(post("/api/product/products")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"productName\": \"Test\", \"productPrice\": 10.0, \"stockQuantity\": 5}"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_PRODUCT))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.productName").value("Admin Product"));
-
+                .andExpect(jsonPath("$.productName").value("Bottle"));
     }
 
     @Test
     @WithMockUser(roles = "ADMIN")
-    void updateProduct_shouldReturnIsCreated_sinceAdminIsLoggedIn() throws Exception {
+    void createProduct_shouldReturnBadRequest_whenNameIsBlank() throws Exception {
+        assertCreateRejected("{\"productName\": \" \", \"productPrice\": 10.0, \"stockQuantity\": 5}");
+    }
 
-        Product product = new Product();
-        product.setProductName("Bottle");
-        when(productService.updateProduct(any())).thenReturn(product);
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void createProduct_shouldReturnBadRequest_whenPriceIsMissing() throws Exception {
+        assertCreateRejected("{\"productName\": \"Bottle\", \"stockQuantity\": 5}");
+    }
 
-        mockMvc.perform(put("/api/product/products")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"productName\": \"Test\", \"productPrice\": 5.0, \"stockQuantity\": 10}"))
-                .andExpect(status().isCreated());
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void createProduct_shouldReturnBadRequest_whenPriceIsNegative() throws Exception {
+        assertCreateRejected("{\"productName\": \"Bottle\", \"productPrice\": -1, \"stockQuantity\": 5}");
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void createProduct_shouldReturnBadRequest_whenStockIsNegative() throws Exception {
+        assertCreateRejected("{\"productName\": \"Bottle\", \"productPrice\": 10.0, \"stockQuantity\": -1}");
+    }
+
+    private void assertCreateRejected(String body) throws Exception {
+        mockMvc.perform(post("/api/product/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(productService);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void updateProduct_shouldReturnOk_whenAdminSendsValidProduct() throws Exception {
+        when(productService.updateProduct(eq(1L), any())).thenReturn(bottle);
+
+        mockMvc.perform(put("/api/product/products/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_PRODUCT))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1));
     }
 
     @Test
     @WithMockUser(roles = "USER")
-    void updateProduct_shouldReturnIsForbidden_sinceLoggedInIsNotAdmin() throws Exception {
-        Product product = new Product();
-        product.setProductName("Bottle");
-
-        mockMvc.perform(put("/api/product/products")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"productName\": \"Test\", \"productPrice\": 5.0, \"stockQuantity\": 10}"))
+    void updateProduct_shouldReturnForbidden_whenUserIsNotAdmin() throws Exception {
+        mockMvc.perform(put("/api/product/products/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_PRODUCT))
                 .andExpect(status().isForbidden());
 
+        verifyNoInteractions(productService);
     }
 
     @Test
     @WithMockUser(roles = "ADMIN")
-    void deleteProduct_shouldReturnStatusOk_sinceAdminIsLoggedIn() throws Exception {
-        Product product = new Product();
-        product.setProductId(99L);
+    void updateProduct_shouldReturnBadRequest_whenBodyIsInvalid() throws Exception {
+        mockMvc.perform(put("/api/product/products/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"productName\": \"\"}"))
+                .andExpect(status().isBadRequest());
 
+        verifyNoInteractions(productService);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void deleteProduct_shouldReturnOk_whenAdminIsLoggedIn() throws Exception {
         mockMvc.perform(delete("/api/product/products/99"))
                 .andExpect(status().isOk());
     }
 
     @Test
     @WithMockUser(roles = "USER")
-    void delelteProduct_shouldReturnStatusForbidden_sinceRoleUserIsLoggedIn() throws Exception {
-        Product product = new Product();
-        product.setProductId(99L);
-
+    void deleteProduct_shouldReturnForbidden_whenUserIsNotAdmin() throws Exception {
         mockMvc.perform(delete("/api/product/products/99"))
                 .andExpect(status().isForbidden());
+
+        verifyNoInteractions(productService);
     }
-
-
 }
