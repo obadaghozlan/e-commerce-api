@@ -1,9 +1,10 @@
 package com.e_commerce.rest.controller;
 
 
-import com.e_commerce.rest.entity.Category;
-import com.e_commerce.rest.repositories.CategoryRepository;
-import com.e_commerce.rest.services.CategorieService;
+import com.e_commerce.rest.dto.categoryDTO.CategoryRequestDTO;
+import com.e_commerce.rest.dto.categoryDTO.CategoryResponseDTO;
+import com.e_commerce.rest.services.CategoryService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -14,31 +15,31 @@ import java.util.List;
 @RequestMapping("/api/categories")
 public class CategoryController {
 
-    private final CategorieService categorieService;
+    private final CategoryService categoryService;
 
-    public CategoryController(CategorieService categorieService) {
-        this.categorieService = categorieService;
+    public CategoryController(CategoryService categoryService) {
+        this.categoryService = categoryService;
     }
 
     @GetMapping("")
-    public List<Category> getCategories() {
-        return categorieService.getCategories();
+    public List<CategoryResponseDTO> getCategories() {
+        return categoryService.getCategories();
     }
 
     @PostMapping("")
-    public ResponseEntity<Category> createCategorie(@RequestBody Category category) {
-        categorieService.createCategorie(category);
-        return new ResponseEntity<>(HttpStatus.OK);
+    public ResponseEntity<CategoryResponseDTO> createCategory(@Valid @RequestBody CategoryRequestDTO category) {
+        CategoryResponseDTO responseDTO = categoryService.createCategorie(category);
+        return new ResponseEntity<>(responseDTO, HttpStatus.CREATED);
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Category> updateCategorie(@PathVariable Long id, @RequestBody Category category) {
-        categorieService.updateCategorie(id, category);
-        return new ResponseEntity<>(HttpStatus.OK);
+    public ResponseEntity<CategoryResponseDTO> updateCategory(@PathVariable Long id, @Valid @RequestBody CategoryRequestDTO category) {
+        CategoryResponseDTO updatedCategory = categoryService.updateCategorie(id, category);
+        return new ResponseEntity<>(updatedCategory, HttpStatus.OK);
     }
     @DeleteMapping("/{id}")
-    public ResponseEntity<Category> deleteCategorie(@PathVariable Long id) {
-        categorieService.deleteCategorie(id);
+    public ResponseEntity<Void> deleteCategorie(@PathVariable Long id) {
+        categoryService.deleteCategory(id);
         return new ResponseEntity<>(HttpStatus.OK);
     }
 

@@ -1,12 +1,11 @@
 package com.e_commerce.rest.controllers;
 
-
 import com.e_commerce.rest.controller.CategoryController;
-import com.e_commerce.rest.entity.Category;
+import com.e_commerce.rest.dto.categoryDTO.CategoryResponseDTO;
 import com.e_commerce.rest.security.CustomUserDetailService;
 import com.e_commerce.rest.security.JwtUtil;
 import com.e_commerce.rest.security.SecurityConfig;
-import com.e_commerce.rest.services.CategorieService;
+import com.e_commerce.rest.services.CategoryService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -19,10 +18,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-
-
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(CategoryController.class)
@@ -33,7 +33,7 @@ public class CategoryControllerTest {
     private MockMvc mockMvc;
 
     @MockitoBean
-    private CategorieService categorieService;
+    private CategoryService categoryService;
 
     @MockitoBean
     private JwtUtil jwtUtil;
@@ -41,89 +41,110 @@ public class CategoryControllerTest {
     @MockitoBean
     private CustomUserDetailService customUserDetailService;
 
+    private static final String VALID_CATEGORY =
+            "{\"name\": \"Sports\", \"description\": \"Sport equipment\"}";
+
+    private final CategoryResponseDTO sports = new CategoryResponseDTO(1L, "Sports", "Sport equipment");
 
     @Test
     void getCategories_shouldReturnUnauthorized_sinceUserIsNotLoggedIn() throws Exception {
-        Category category = new Category();
-        category.setName("test category");
-
-        when(categorieService.getCategories()).thenReturn(List.of(category));
-
         mockMvc.perform(get("/api/categories"))
                 .andExpect(status().isUnauthorized());
-
     }
 
     @Test
     @WithMockUser(username = "bob")
     void getCategories_shouldReturnCategories_sinceUserIsLoggedIn() throws Exception {
-        Category category = new Category();
-        category.setName("test category");
-
-        when(categorieService.getCategories()).thenReturn(List.of(category));
+        when(categoryService.getCategories()).thenReturn(List.of(sports));
 
         mockMvc.perform(get("/api/categories"))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Sports"))
+                .andExpect(jsonPath("$[0].products").doesNotExist());
     }
 
     @Test
     @WithMockUser(roles = "USER")
     void createCategory_shouldReturnForbidden_sinceUserIsNotAdmin() throws Exception {
-        Category category = new Category();
-
-        mockMvc.perform(post("/api/categories").
-                contentType(MediaType.APPLICATION_JSON))
+        mockMvc.perform(post("/api/categories")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_CATEGORY))
                 .andExpect(status().isForbidden());
+
+        verifyNoInteractions(categoryService);
     }
 
     @Test
     @WithMockUser(roles = "ADMIN")
-    void createCategory_shouldReturnStatusOk_sinceLoggedInIsAdmin() throws Exception {
-        Category category = new Category();
+    void createCategory_shouldReturnCreatedWithBody_sinceLoggedInIsAdmin() throws Exception {
+        when(categoryService.createCategorie(any())).thenReturn(sports);
 
         mockMvc.perform(post("/api/categories")
-                .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\": \"Test\"}"))
-                .andExpect(status().isOk());
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_CATEGORY))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.name").value("Sports"));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void createCategory_shouldReturnBadRequest_whenNameIsBlank() throws Exception {
+        mockMvc.perform(post("/api/categories")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"  \"}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(categoryService);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void createCategory_shouldReturnBadRequest_whenNameIsTooShort() throws Exception {
+        mockMvc.perform(post("/api/categories")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"ab\"}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(categoryService);
     }
 
     @Test
     @WithMockUser(roles = "USER")
     void updateCategory_shouldReturnForbidden_sinceUserIsNotAdmin() throws Exception {
-        Category category = new Category();
-
         mockMvc.perform(put("/api/categories/1")
-                .contentType(MediaType.APPLICATION_JSON))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_CATEGORY))
                 .andExpect(status().isForbidden());
+
+        verifyNoInteractions(categoryService);
     }
 
     @Test
     @WithMockUser(roles = "ADMIN")
-    void updateCategory_shouldReturnOk_sinceUserIsAdmin() throws Exception {
-        Category category = new Category();
+    void updateCategory_shouldReturnUpdatedCategory_sinceUserIsAdmin() throws Exception {
+        when(categoryService.updateCategorie(eq(1L), any())).thenReturn(sports);
 
         mockMvc.perform(put("/api/categories/1")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\": \"Test\"}"))
-                .andExpect(status().isOk());
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_CATEGORY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Sports"));
     }
 
     @Test
     @WithMockUser(roles = "USER")
     void deleteCategory_shouldReturnForbidden_sinceUserIsNotAdmin() throws Exception {
-        Category category = new Category();
-
         mockMvc.perform(delete("/api/categories/1"))
                 .andExpect(status().isForbidden());
+
+        verifyNoInteractions(categoryService);
     }
 
     @Test
     @WithMockUser(roles = "ADMIN")
     void deleteCategory_shouldReturnOk_sinceUserIsAdmin() throws Exception {
-        Category category = new Category();
-
         mockMvc.perform(delete("/api/categories/1"))
                 .andExpect(status().isOk());
     }
-
 }

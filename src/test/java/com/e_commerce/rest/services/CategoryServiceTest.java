@@ -1,20 +1,23 @@
 package com.e_commerce.rest.services;
 
-
+import com.e_commerce.rest.dto.categoryDTO.CategoryRequestDTO;
+import com.e_commerce.rest.dto.categoryDTO.CategoryResponseDTO;
 import com.e_commerce.rest.entity.Category;
 import com.e_commerce.rest.exception.ResourceNotFoundException;
 import com.e_commerce.rest.repositories.CategoryRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class CategoryServiceTest {
@@ -23,63 +26,86 @@ public class CategoryServiceTest {
     private CategoryRepository categoryRepository;
 
     @InjectMocks
-    private CategorieService categorieService;
+    private CategoryService categoryService;
 
-    @Test
-    void deleteCategory_shouldThrowException_whenCategoryNotFound() {
+    private final CategoryRequestDTO request = new CategoryRequestDTO("Sports", "Sport equipment");
 
-        Long fakeCategoryId = 99L;
-
+    private Category category(Long id, String name) {
         Category category = new Category();
-        category.setId(fakeCategoryId);
-
-        when(categoryRepository.findById(fakeCategoryId)).thenReturn(Optional.empty());
-
-        assertThrows(ResourceNotFoundException.class, () -> {
-            categorieService.deleteCategorie(fakeCategoryId);
-        });
-
+        category.setId(id);
+        category.setName(name);
+        return category;
     }
 
     @Test
-    void deleteCategory_shouldCallDeleteById_whenCategoryExists() {
-        Long categoryId = 1L;
+    void getCategories_shouldReturnDtos() {
+        when(categoryRepository.findAll()).thenReturn(List.of(category(1L, "Sports")));
 
-        Category category = new Category();
-        category.setId(categoryId);
+        List<CategoryResponseDTO> result = categoryService.getCategories();
 
-        when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(category));
+        assertEquals(1, result.size());
+        assertEquals(1L, result.get(0).id());
+        assertEquals("Sports", result.get(0).name());
+    }
 
-        categorieService.deleteCategorie(categoryId);
+    @Test
+    void createCategory_shouldSaveNewCategory_andReturnItWithId() {
+        when(categoryRepository.save(any(Category.class))).thenAnswer(invocation -> {
+            Category saved = invocation.getArgument(0);
+            saved.setId(5L);
+            return saved;
+        });
 
-        verify(categoryRepository).deleteById(categoryId);
+        CategoryResponseDTO result = categoryService.createCategorie(request);
+
+        ArgumentCaptor<Category> captor = ArgumentCaptor.forClass(Category.class);
+        verify(categoryRepository).save(captor.capture());
+        assertEquals("Sports", captor.getValue().getName());
+        assertEquals("Sport equipment", captor.getValue().getDescription());
+
+        assertEquals(5L, result.id());
+        assertEquals("Sports", result.name());
     }
 
     @Test
     void updateCategory_shouldThrowException_whenCategoryNotFound() {
+        when(categoryRepository.findById(99L)).thenReturn(Optional.empty());
 
-        Long fakeCategoryId = 99L;
+        assertThrows(ResourceNotFoundException.class, () -> categoryService.updateCategorie(99L, request));
 
-        Category category = new Category();
-        category.setId(fakeCategoryId);
-
-        when(categoryRepository.findById(fakeCategoryId)).thenReturn(Optional.empty());
-
-        assertThrows(ResourceNotFoundException.class, () -> {
-            categorieService.updateCategorie(fakeCategoryId, category);
-        });
+        verify(categoryRepository, never()).save(any());
     }
 
     @Test
-    void updateCategory_saveCategoryShouldBeCalled_whenCategoryExist() {
-        Long categoryId = 1L;
+    void updateCategory_shouldChangeNameAndDescription_whenCategoryExists() {
+        Category existing = category(1L, "Old name");
 
-        Category category = new Category();
-        category.setId(categoryId);
-        when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(category));
-        categorieService.updateCategorie(categoryId, category);
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(categoryRepository.save(existing)).thenReturn(existing);
 
-        verify(categoryRepository).save(category);
+        CategoryResponseDTO result = categoryService.updateCategorie(1L, request);
+
+        assertEquals("Sports", existing.getName());
+        assertEquals("Sport equipment", existing.getDescription());
+        assertEquals(1L, result.id());
+        assertEquals("Sports", result.name());
     }
 
+    @Test
+    void deleteCategory_shouldThrowException_whenCategoryNotFound() {
+        when(categoryRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> categoryService.deleteCategory(99L));
+
+        verify(categoryRepository, never()).deleteById(any());
+    }
+
+    @Test
+    void deleteCategory_shouldCallDeleteById_whenCategoryExists() {
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(category(1L, "Sports")));
+
+        categoryService.deleteCategory(1L);
+
+        verify(categoryRepository).deleteById(1L);
+    }
 }
