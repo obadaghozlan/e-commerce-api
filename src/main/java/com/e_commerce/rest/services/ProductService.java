@@ -40,14 +40,14 @@ public class ProductService {
 
     @Transactional
     public List<ProductResponseDTO> getProducts() {
-        List<Product> products = productRepository.findAll();
+        List<Product> products = productRepository.findAllByActiveTrue();
         List<ProductResponseDTO> productResponseDTOS = products.stream().map(this::toResponse).toList();
         return productResponseDTOS;
     }
 
     @Transactional
     public ProductResponseDTO updateProduct(Long id, ProductRequestDTO productRequestDTO) {
-        Product updatedProduct = productRepository.findById(id)
+        Product updatedProduct = productRepository.findByProductIdAndActiveTrue(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product Does Not exist"));
 
         updatedProduct.setProductName(productRequestDTO.productName());
@@ -62,8 +62,9 @@ public class ProductService {
     }
 
     public void deleteProduct(Long id) {
-        productRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Resource Not found"));
-        productRepository.deleteById(id);
+        Product deleteProduct = productRepository.findByProductIdAndActiveTrue(id).orElseThrow(() -> new ResourceNotFoundException("Resource Not found"));
+        deleteProduct.setActive(false);
+        productRepository.save(deleteProduct);
     }
 
     private ProductResponseDTO toResponse(Product product) {

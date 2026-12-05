@@ -84,7 +84,7 @@ public class ProductServiceTest {
         product.setProductName("Bottle");
         product.setCategories(List.of(category(1L, "Sports")));
 
-        when(productRepository.findAll()).thenReturn(List.of(product));
+        when(productRepository.findAllByActiveTrue()).thenReturn(List.of(product));
 
         List<ProductResponseDTO> result = productService.getProducts();
 
@@ -95,7 +95,7 @@ public class ProductServiceTest {
 
     @Test
     void updateProduct_shouldThrowException_whenProductNotFound() {
-        when(productRepository.findById(99L)).thenReturn(Optional.empty());
+        when(productRepository.findByProductIdAndActiveTrue(99L)).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class,
                 () -> productService.updateProduct(99L, request(List.of())));
@@ -108,7 +108,7 @@ public class ProductServiceTest {
         existing.setProductName("Old name");
         existing.setStockQuantity(1);
 
-        when(productRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(productRepository.findByProductIdAndActiveTrue(1L)).thenReturn(Optional.of(existing));
         when(categoryRepository.findById(2L)).thenReturn(Optional.of(category(2L, "Kitchen")));
 
         ProductResponseDTO result = productService.updateProduct(1L, request(List.of(2L)));
@@ -126,7 +126,7 @@ public class ProductServiceTest {
         existing.setProductId(1L);
         existing.setCategories(List.of(category(2L, "Kitchen")));
 
-        when(productRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(productRepository.findByProductIdAndActiveTrue(1L)).thenReturn(Optional.of(existing));
 
         ProductResponseDTO result = productService.updateProduct(1L, request(null));
 
@@ -137,23 +137,53 @@ public class ProductServiceTest {
     void deleteProduct_shouldThrowException_whenProductNotFound() {
         Long fakeId = 99L;
 
-        when(productRepository.findById(fakeId)).thenReturn(Optional.empty());
+        when(productRepository.findByProductIdAndActiveTrue(fakeId)).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class, () -> productService.deleteProduct(fakeId));
     }
 
     @Test
-    void deleteProduct_thatExists() {
-        Long id = 1L;
-
+    void deleteProduct_shouldMarkProductInactive_insteadOfDeletingTheRow() {
         Product product = new Product();
-        product.setProductId(id);
+        product.setProductId(1L);
         product.setProductName("test bottle");
 
-        when(productRepository.findById(id)).thenReturn(Optional.of(product));
+        when(productRepository.findByProductIdAndActiveTrue(1L)).thenReturn(Optional.of(product));
 
-        productService.deleteProduct(id);
+        productService.deleteProduct(1L);
 
-        verify(productRepository).deleteById(id);
+        assertFalse(product.isActive());
+        verify(productRepository).save(product);
+        verify(productRepository, never()).deleteById(any());
+        verify(productRepository, never()).delete(any());
+    }
+
+    @Test
+    void deleteProduct_shouldThrow_whenProductIsAlreadyDeleted() {
+        // an inactive product is not returned by the active-only lookup
+        when(productRepository.findByProductIdAndActiveTrue(1L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> productService.deleteProduct(1L));
+
+        verify(productRepository, never()).save(any());
+    }
+
+    @Test
+    void createProduct_shouldSaveProductAsActive() {
+        productService.createProduct(request(null));
+
+        ArgumentCaptor<Product> captor = ArgumentCaptor.forClass(Product.class);
+        verify(productRepository).save(captor.capture());
+        assertTrue(captor.getValue().isActive());
+    }
+
+    @Test
+    void updateProduct_shouldThrowAndNotSave_whenProductIsDeleted() {
+        when(productRepository.findByProductIdAndActiveTrue(1L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class,
+                () -> productService.updateProduct(1L, request(List.of())));
+
+        verify(productRepository, never()).save(any());
     }
 }

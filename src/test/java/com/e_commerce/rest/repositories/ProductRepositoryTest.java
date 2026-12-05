@@ -8,8 +8,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.dao.OptimisticLockingFailureException;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 @DataJpaTest
 public class ProductRepositoryTest {
@@ -53,5 +54,34 @@ public class ProductRepositoryTest {
         productRepository.saveAndFlush(saved);
 
         assertEquals(versionBefore + 1, saved.getVersion());
+    }
+
+    @Test
+    void newProduct_shouldBeActiveByDefault() {
+        Product product = new Product();
+        product.setProductName("Bottle");
+        Long id = productRepository.saveAndFlush(product).getProductId();
+        entityManager.clear();
+
+        assertTrue(productRepository.findById(id).orElseThrow().isActive());
+    }
+
+    @Test
+    void inactiveProduct_shouldBeHiddenFromActiveQueries_butKeptInTheTable() {
+        Product bottle = new Product();
+        bottle.setProductName("Bottle");
+        Product ball = new Product();
+        ball.setProductName("Ball");
+        ball.setActive(false);
+        productRepository.saveAndFlush(bottle);
+        Long ballId = productRepository.saveAndFlush(ball).getProductId();
+        entityManager.clear();
+
+        List<Product> active = productRepository.findAllByActiveTrue();
+        assertEquals(List.of("Bottle"), active.stream().map(Product::getProductName).toList());
+        assertTrue(productRepository.findByProductIdAndActiveTrue(ballId).isEmpty());
+
+        // the row still exists, so old order items can keep pointing at it
+        assertTrue(productRepository.findById(ballId).isPresent());
     }
 }

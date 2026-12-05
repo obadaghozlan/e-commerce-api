@@ -30,6 +30,10 @@ public class Product {
     private int stockQuantity;
     private String productDescription;
 
+    @Column(nullable = false)
+    @ColumnDefault("true")
+    private boolean active = true;
+
     @ManyToMany
     @JoinTable(
             name = "product_category",

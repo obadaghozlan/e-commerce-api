@@ -124,7 +124,7 @@ public class OrderServiceTest {
             OrderRequestDTO requestDTO = new OrderRequestDTO(List.of(item));
 
             when(userRepository.findUserByUsername("usertest")).thenReturn(Optional.of(user));
-            when(productRepository.findById(fakeProdId)).thenReturn(Optional.empty());
+            when(productRepository.findByProductIdAndActiveTrue(fakeProdId)).thenReturn(Optional.empty());
 
             assertThrows(ResourceNotFoundException.class, () -> {
                 orderService.purchase(requestDTO);
@@ -157,7 +157,7 @@ public class OrderServiceTest {
 
 
             when(userRepository.findUserByUsername("usertest")).thenReturn(Optional.of(user));
-            when(productRepository.findById(prodId)).thenReturn(Optional.of(product));
+            when(productRepository.findByProductIdAndActiveTrue(prodId)).thenReturn(Optional.of(product));
 
             assertThrows(InsufficientStockException.class, () -> {
                 orderService.purchase(orderRequestDTO);
@@ -197,7 +197,7 @@ public class OrderServiceTest {
             order.setTotalPrice(product.getProductPrice() * 2);
 
             when(userRepository.findUserByUsername("usertest")).thenReturn(Optional.of(user));
-            when(productRepository.findById(prodId)).thenReturn(Optional.of(product));
+            when(productRepository.findByProductIdAndActiveTrue(prodId)).thenReturn(Optional.of(product));
 
             OrderResponseDTO result = orderService.purchase(orderRequestDTO);
             assertNotNull(result);

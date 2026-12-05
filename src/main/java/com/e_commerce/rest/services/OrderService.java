@@ -62,7 +62,7 @@ public class OrderService {
         ArrayList<OrderItem> orders = new ArrayList<>();
         for(int i =0; i< orderReq.items().size(); i++) {
             OrderItem orderItem = new OrderItem();
-            Product product = productRepository.findById(orderReq.items().get(i).productId()).
+            Product product = productRepository.findByProductIdAndActiveTrue(orderReq.items().get(i).productId()).
                     orElseThrow(() -> new ResourceNotFoundException("Product ID does not exist"));
             if(product.getStockQuantity() < orderReq.items().get(i).quantity()) {
                 throw new InsufficientStockException("The Quantity for the product with the ID " + orderReq.items().get(i).productId() + " is currently unavailable please try again later");
