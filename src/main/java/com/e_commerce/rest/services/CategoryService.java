@@ -3,8 +3,11 @@ package com.e_commerce.rest.services;
 import com.e_commerce.rest.dto.categoryDTO.CategoryRequestDTO;
 import com.e_commerce.rest.dto.categoryDTO.CategoryResponseDTO;
 import com.e_commerce.rest.entity.Category;
+import com.e_commerce.rest.entity.Product;
 import com.e_commerce.rest.exception.ResourceNotFoundException;
 import com.e_commerce.rest.repositories.CategoryRepository;
+import com.e_commerce.rest.repositories.ProductRepository;
+import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -45,13 +48,21 @@ public class CategoryService {
         return toResponse(savedCategory);
     }
 
+    @Transactional
     public void deleteCategory(Long id) {
-        categoryRepository.findById(id).orElseThrow(()
+        Category foundCategory= categoryRepository.findById(id).orElseThrow(()
                 -> new ResourceNotFoundException("Resource does not exist. Cannot delete"));
+        deleteCategoryFromProducts(foundCategory);
         categoryRepository.deleteById(id);
     }
 
     private CategoryResponseDTO toResponse(Category category) {
         return new CategoryResponseDTO(category.getId(), category.getName(), category.getDescription());
+    }
+
+    private void deleteCategoryFromProducts(Category category) {
+        for(Product product: category.getProducts()) {
+            product.getCategories().remove(category);
+        }
     }
 }

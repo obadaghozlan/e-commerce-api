@@ -3,8 +3,10 @@ package com.e_commerce.rest.services;
 import com.e_commerce.rest.dto.categoryDTO.CategoryRequestDTO;
 import com.e_commerce.rest.dto.categoryDTO.CategoryResponseDTO;
 import com.e_commerce.rest.entity.Category;
+import com.e_commerce.rest.entity.Product;
 import com.e_commerce.rest.exception.ResourceNotFoundException;
 import com.e_commerce.rest.repositories.CategoryRepository;
+import com.e_commerce.rest.repositories.ProductRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -12,6 +14,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -24,6 +27,9 @@ public class CategoryServiceTest {
 
     @Mock
     private CategoryRepository categoryRepository;
+
+    @Mock
+    private ProductRepository productRepository;
 
     @InjectMocks
     private CategoryService categoryService;
@@ -102,10 +108,30 @@ public class CategoryServiceTest {
 
     @Test
     void deleteCategory_shouldCallDeleteById_whenCategoryExists() {
-        when(categoryRepository.findById(1L)).thenReturn(Optional.of(category(1L, "Sports")));
+        Category unused = category(1L, "Sports");
+        unused.setProducts(new ArrayList<>());
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(unused));
 
         categoryService.deleteCategory(1L);
 
+        verify(categoryRepository).deleteById(1L);
+    }
+
+    @Test
+    void deleteCategory_shouldRemoveCategoryFromItsProducts_beforeDeleting() {
+        Category sports = category(1L, "Sports");
+        Category kitchen = category(2L, "Kitchen");
+
+        Product ball = new Product();
+        ball.setProductName("Ball");
+        ball.setCategories(new ArrayList<>(List.of(sports, kitchen)));
+        sports.setProducts(new ArrayList<>(List.of(ball)));
+
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(sports));
+
+        categoryService.deleteCategory(1L);
+
+        assertEquals(List.of(kitchen), ball.getCategories());
         verify(categoryRepository).deleteById(1L);
     }
 }
