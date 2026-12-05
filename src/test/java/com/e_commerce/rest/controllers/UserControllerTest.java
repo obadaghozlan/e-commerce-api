@@ -16,7 +16,12 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import org.springframework.dao.DataIntegrityViolationException;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -56,6 +61,20 @@ public class UserControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_REGISTRATION))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void register_shouldReturnConflictWithoutSqlDetails_whenDatabaseRejectsDuplicate() throws Exception {
+        // two registrations raced past existsByUsername; the unique constraint stops the second one
+        when(userService.registerUser(any())).thenThrow(new DataIntegrityViolationException(
+                "duplicate key value violates unique constraint \"uk_users_username\""));
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_REGISTRATION))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Request conflicts with existing data"))
+                .andExpect(content().string(not(containsString("constraint"))));
     }
 
     @Test
