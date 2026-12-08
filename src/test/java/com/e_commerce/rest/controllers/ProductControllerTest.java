@@ -66,6 +66,25 @@ public class ProductControllerTest {
 
     @Test
     @WithMockUser
+    void getProducts_shouldReturnStablePageShape() throws Exception {
+        // 45 products in total, this is page 1 with 20 per page
+        when(productService.getProducts(1, 20))
+                .thenReturn(new PageImpl<>(List.of(bottle), PageRequest.of(1, 20), 45));
+
+        mockMvc.perform(get("/api/product/products").param("pageNo", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].productName").value("Bottle"))
+                .andExpect(jsonPath("$.page.number").value(1))
+                .andExpect(jsonPath("$.page.size").value(20))
+                .andExpect(jsonPath("$.page.totalElements").value(45))
+                .andExpect(jsonPath("$.page.totalPages").value(3))
+                // internal PageImpl fields must not leak into the response
+                .andExpect(jsonPath("$.pageable").doesNotExist())
+                .andExpect(jsonPath("$.sort").doesNotExist());
+    }
+
+    @Test
+    @WithMockUser
     void getProducts_shouldPassPageParamsToService() throws Exception {
         when(productService.getProducts(2, 5)).thenReturn(Page.empty());
 

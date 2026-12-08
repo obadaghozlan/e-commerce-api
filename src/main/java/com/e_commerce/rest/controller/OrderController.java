@@ -6,6 +6,8 @@ import com.e_commerce.rest.dto.orderDTO.OrderResponseDTO;
 import com.e_commerce.rest.dto.orderDTO.UpdateStatusRequestDTO;
 import com.e_commerce.rest.entity.Order;
 import com.e_commerce.rest.services.OrderService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -16,6 +18,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/orders")
+@SecurityRequirement(name = "bearerAuth")
 public class OrderController {
 
     private final OrderService orderService;
@@ -25,6 +28,7 @@ public class OrderController {
     }
 
     @GetMapping("/my-orders")
+    @Operation(summary = "My orders")
     public Page<OrderResponseDTO> getMyOrders(@RequestParam(defaultValue = "0") int pageNo,
                                               @RequestParam(defaultValue = "20") int pageSize) {
 
@@ -33,6 +37,7 @@ public class OrderController {
 
 
     @PostMapping("/purchase")
+    @Operation(summary = "Purchase")
     public ResponseEntity<OrderResponseDTO> purchase(@Valid @RequestBody OrderRequestDTO orderReq) {
         OrderResponseDTO responseDTO = orderService.purchase(orderReq);
         return new ResponseEntity<>(responseDTO, HttpStatus.CREATED);
@@ -41,6 +46,7 @@ public class OrderController {
 
 
     @PutMapping("/{id}/status")
+    @Operation(summary = "Update order status")
     public ResponseEntity<OrderResponseDTO> updateStatus (@PathVariable Long id, @Valid @RequestBody UpdateStatusRequestDTO statusDTO) {
         return ResponseEntity.ok(orderService.updateStatus(id, statusDTO));
 
