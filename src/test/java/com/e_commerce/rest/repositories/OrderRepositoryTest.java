@@ -6,6 +6,7 @@ import com.e_commerce.rest.entity.User;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -47,7 +48,7 @@ public class OrderRepositoryTest {
 
         orderRepository.save(order2);
 
-        List<Order> orders = orderRepository.findByUser_Username("alice");
+        List<Order> orders = orderRepository.findByUser_Username("alice", PageRequest.of(0, 20)).getContent();
         assertEquals(1, orders.size());
         assertEquals("alice", orders.get(0).getUser().getUsername());
 

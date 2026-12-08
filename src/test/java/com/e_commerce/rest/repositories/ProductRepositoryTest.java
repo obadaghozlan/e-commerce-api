@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.domain.PageRequest;
 
 import java.util.List;
 
@@ -77,7 +78,7 @@ public class ProductRepositoryTest {
         Long ballId = productRepository.saveAndFlush(ball).getProductId();
         entityManager.clear();
 
-        List<Product> active = productRepository.findAllByActiveTrue();
+        List<Product> active = productRepository.findAllByActiveTrue(PageRequest.of(0, 20)).getContent();
         assertEquals(List.of("Bottle"), active.stream().map(Product::getProductName).toList());
         assertTrue(productRepository.findByProductIdAndActiveTrue(ballId).isEmpty());
 

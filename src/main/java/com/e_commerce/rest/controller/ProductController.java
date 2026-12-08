@@ -6,6 +6,7 @@ import com.e_commerce.rest.dto.productDTO.ProductResponseDTO;
 import com.e_commerce.rest.entity.Product;
 import com.e_commerce.rest.services.ProductService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -24,8 +25,8 @@ public class ProductController {
     }
 
     @GetMapping("/products")
-    public List<ProductResponseDTO> getProducts () {
-        return productService.getProducts();
+    public Page<ProductResponseDTO> getProducts (@RequestParam(defaultValue = "0") int pageNo, @RequestParam(defaultValue = "20") int pageSize) {
+        return productService.getProducts(pageNo, pageSize);
     }
 
     @PostMapping("/products")

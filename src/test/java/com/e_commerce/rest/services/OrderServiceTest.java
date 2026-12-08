@@ -17,10 +17,15 @@ import com.e_commerce.rest.repositories.ProductRepository;
 import com.e_commerce.rest.repositories.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -67,7 +72,8 @@ public class OrderServiceTest {
             User user = new User();
             user.setUsername("testuser");
             when(userRepository.findUserByUsername("testuser")).thenReturn(Optional.of(user));
-            List<OrderResponseDTO> result = orderService.getMyOrders();
+            when(orderRepository.findByUser_Username(eq("testuser"), any(Pageable.class))).thenReturn(Page.empty());
+            Page<OrderResponseDTO> result = orderService.getMyOrders(0, 20);
 
             assertTrue(result.isEmpty());
         }
@@ -95,13 +101,44 @@ public class OrderServiceTest {
             when(userRepository.findUserByUsername("testuser")).thenReturn(Optional.of(user));
             order.setItems(new ArrayList<>());
 
-            when(orderRepository.findByUser_Username("testuser")).thenReturn(List.of(order));
-            List<OrderResponseDTO> result = orderService.getMyOrders();
+            when(orderRepository.findByUser_Username(eq("testuser"), any(Pageable.class)))
+                    .thenReturn(new PageImpl<>(List.of(order)));
+            Page<OrderResponseDTO> result = orderService.getMyOrders(0, 20);
 
-            assertEquals(1, result.size());
+            assertEquals(1, result.getTotalElements());
+            assertEquals(1L, result.getContent().get(0).id());
 
         }
 
+    }
+
+
+    @Test
+    void getMyOrders_shouldClampPageAndSize_andSortNewestFirst() {
+        try(MockedStatic<SecurityContextHolder> mockHolder = mockStatic(SecurityContextHolder.class)) {
+            SecurityContext securityContext = mock(SecurityContext.class);
+            Authentication authentication = mock(Authentication.class);
+
+            mockHolder.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            when(securityContext.getAuthentication()).thenReturn(authentication);
+            when(authentication.getName()).thenReturn("testuser");
+
+            User user = new User();
+            user.setUsername("testuser");
+            when(userRepository.findUserByUsername("testuser")).thenReturn(Optional.of(user));
+            when(orderRepository.findByUser_Username(eq("testuser"), any(Pageable.class))).thenReturn(Page.empty());
+
+            orderService.getMyOrders(-3, 1000);
+
+            ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+            verify(orderRepository).findByUser_Username(eq("testuser"), captor.capture());
+            Pageable used = captor.getValue();
+
+            assertEquals(0, used.getPageNumber());   // negative page becomes 0
+            assertEquals(50, used.getPageSize());    // size is capped at 50
+            assertEquals(Sort.Direction.DESC, used.getSort().getOrderFor("timeStamp").getDirection());
+            assertEquals(Sort.Direction.DESC, used.getSort().getOrderFor("orderId").getDirection());
+        }
     }
 
 

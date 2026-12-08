@@ -15,6 +15,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -24,6 +27,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -52,10 +56,10 @@ public class OrderControllerTest {
     void getMyOrders_shouldReturnUnauthorized_sinceUserIsNotLoggedIn() throws Exception {
         OrderResponseDTO orderResponseDTO = new OrderResponseDTO(1L, 10.0, Status.PREPARATION, LocalDate.now(), List.of());
 
-        when(orderService.getMyOrders()).thenReturn(List.of(orderResponseDTO));
-
         mockMvc.perform(get("/api/orders/my-orders"))
                 .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(orderService);
     }
 
     @Test
@@ -63,11 +67,23 @@ public class OrderControllerTest {
     void getMyOrders_shouldReturnOk_sinceUserIsLoggedIn() throws Exception {
         OrderResponseDTO orderResponseDTO = new OrderResponseDTO(1L, 10.0, Status.PREPARATION, LocalDate.now(), List.of());
 
-        when(orderService.getMyOrders()).thenReturn(List.of(orderResponseDTO));
+        when(orderService.getMyOrders(0, 20))
+                .thenReturn(new PageImpl<>(List.of(orderResponseDTO), PageRequest.of(0, 20), 1));
 
         mockMvc.perform(get("/api/orders/my-orders"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].totalPrice").value(10.0));
+                .andExpect(jsonPath("$.content[0].totalPrice").value(10.0));
+    }
+
+    @Test
+    @WithMockUser(username = "bob")
+    void getMyOrders_shouldPassPageParamsToService() throws Exception {
+        when(orderService.getMyOrders(2, 5)).thenReturn(Page.empty());
+
+        mockMvc.perform(get("/api/orders/my-orders").param("pageNo", "2").param("pageSize", "5"))
+                .andExpect(status().isOk());
+
+        verify(orderService).getMyOrders(2, 5);
     }
 
     @Test

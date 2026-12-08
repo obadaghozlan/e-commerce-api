@@ -10,6 +10,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -19,6 +22,7 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -50,13 +54,25 @@ public class ProductControllerTest {
     @Test
     @WithMockUser
     void getProducts_shouldReturnAllProducts() throws Exception {
-        when(productService.getProducts()).thenReturn(List.of(bottle));
+        when(productService.getProducts(0, 20))
+                .thenReturn(new PageImpl<>(List.of(bottle), PageRequest.of(0, 20), 1));
 
         mockMvc.perform(get("/api/product/products"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].productName").value("Bottle"))
-                .andExpect(jsonPath("$[0].categories[0]").value("Sports"))
-                .andExpect(jsonPath("$[0].version").doesNotExist());
+                .andExpect(jsonPath("$.content[0].productName").value("Bottle"))
+                .andExpect(jsonPath("$.content[0].categories[0]").value("Sports"))
+                .andExpect(jsonPath("$.content[0].version").doesNotExist());
+    }
+
+    @Test
+    @WithMockUser
+    void getProducts_shouldPassPageParamsToService() throws Exception {
+        when(productService.getProducts(2, 5)).thenReturn(Page.empty());
+
+        mockMvc.perform(get("/api/product/products").param("pageNo", "2").param("pageSize", "5"))
+                .andExpect(status().isOk());
+
+        verify(productService).getProducts(2, 5);
     }
 
     @Test

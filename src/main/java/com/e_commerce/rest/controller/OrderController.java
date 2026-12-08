@@ -7,6 +7,7 @@ import com.e_commerce.rest.dto.orderDTO.UpdateStatusRequestDTO;
 import com.e_commerce.rest.entity.Order;
 import com.e_commerce.rest.services.OrderService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -24,8 +25,10 @@ public class OrderController {
     }
 
     @GetMapping("/my-orders")
-    public List<OrderResponseDTO> getMyOrders() {
-        return orderService.getMyOrders();
+    public Page<OrderResponseDTO> getMyOrders(@RequestParam(defaultValue = "0") int pageNo,
+                                              @RequestParam(defaultValue = "20") int pageSize) {
+
+        return orderService.getMyOrders(pageNo, pageSize);
     }
 
 

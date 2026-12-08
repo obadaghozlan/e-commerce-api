@@ -9,6 +9,10 @@ import com.e_commerce.rest.exception.ResourceNotFoundException;
 import com.e_commerce.rest.repositories.CategoryRepository;
 import com.e_commerce.rest.repositories.ProductRepository;
 import jakarta.transaction.Transactional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -39,9 +43,16 @@ public class ProductService {
     }
 
     @Transactional
-    public List<ProductResponseDTO> getProducts() {
-        List<Product> products = productRepository.findAllByActiveTrue();
-        List<ProductResponseDTO> productResponseDTOS = products.stream().map(this::toResponse).toList();
+    public Page<ProductResponseDTO> getProducts(int pageNo, int pageSize) {
+
+        int page = Math.max(pageNo, 0);
+        int size = Math.min(Math.max(pageSize, 1), 50);
+
+        Pageable pageable = PageRequest.of(page, size, Sort.by("productName"));
+
+        Page<Product> products = productRepository.findAllByActiveTrue(pageable);
+
+        Page<ProductResponseDTO> productResponseDTOS = products.map(this::toResponse);
         return productResponseDTOS;
     }
 

@@ -13,6 +13,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import java.util.List;
 import java.util.Optional;
@@ -84,13 +88,39 @@ public class ProductServiceTest {
         product.setProductName("Bottle");
         product.setCategories(List.of(category(1L, "Sports")));
 
-        when(productRepository.findAllByActiveTrue()).thenReturn(List.of(product));
+        when(productRepository.findAllByActiveTrue(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(product)));
 
-        List<ProductResponseDTO> result = productService.getProducts();
+        Page<ProductResponseDTO> result = productService.getProducts(0, 20);
 
-        assertEquals(1, result.size());
-        assertEquals("Bottle", result.get(0).productName());
-        assertEquals(List.of("Sports"), result.get(0).categories());
+        assertEquals(1, result.getTotalElements());
+        assertEquals("Bottle", result.getContent().get(0).productName());
+        assertEquals(List.of("Sports"), result.getContent().get(0).categories());
+    }
+
+    @Test
+    void getProducts_shouldClampPageAndSize_andSortByName() {
+        when(productRepository.findAllByActiveTrue(any(Pageable.class))).thenReturn(Page.empty());
+
+        productService.getProducts(-1, 1000);
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(productRepository).findAllByActiveTrue(captor.capture());
+        Pageable used = captor.getValue();
+
+        assertEquals(0, used.getPageNumber());
+        assertEquals(50, used.getPageSize());
+        assertEquals(Sort.Direction.ASC, used.getSort().getOrderFor("productName").getDirection());
+    }
+
+    @Test
+    void getProducts_shouldUseAtLeastOneItemPerPage_whenSizeIsZero() {
+        when(productRepository.findAllByActiveTrue(any(Pageable.class))).thenReturn(Page.empty());
+
+        productService.getProducts(0, 0);
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(productRepository).findAllByActiveTrue(captor.capture());
+        assertEquals(1, captor.getValue().getPageSize());
     }
 
     @Test

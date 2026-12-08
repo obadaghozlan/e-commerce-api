@@ -17,6 +17,10 @@ import com.e_commerce.rest.repositories.OrderRepository;
 import com.e_commerce.rest.repositories.ProductRepository;
 import com.e_commerce.rest.repositories.UserRepository;
 import jakarta.transaction.Transactional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
@@ -41,13 +45,20 @@ public class OrderService {
         this.orderItemRepository = orderItemRepository;
     }
 
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public Page<OrderResponseDTO> getMyOrders(int pageNo, int pageSize) {
 
-    public List<OrderResponseDTO> getMyOrders() {
+        int page = Math.max(pageNo, 0);
+        int size = Math.min(Math.max(pageSize,1), 50);
+
+        Pageable pageable = PageRequest.of(page,size, Sort.by("timeStamp").descending().
+                and(Sort.by("orderId").descending()));
+
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         User user = userRepository.findUserByUsername(username).
                 orElseThrow(() -> new UsernameNotFoundException("User not found"));
-        List<Order> response = orderRepository.findByUser_Username(user.getUsername());
-        return response.stream().map(this:: responseDTO).toList();
+        Page<Order> response = orderRepository.findByUser_Username(user.getUsername(), pageable);
+        return response.map(this:: responseDTO);
     }
 
 
