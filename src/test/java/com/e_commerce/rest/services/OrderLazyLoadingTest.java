@@ -22,6 +22,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -59,13 +60,13 @@ public class OrderLazyLoadingTest {
 
         Product bottle = new Product();
         bottle.setProductName("Bottle");
-        bottle.setProductPrice(10.0);
+        bottle.setProductPrice(new BigDecimal("10.00"));
         bottle.setStockQuantity(5);
         productRepository.save(bottle);
 
         Order order = new Order();
         order.setUser(alice);
-        order.setTotalPrice(20.0);
+        order.setTotalPrice(new BigDecimal("20.00"));
         order.setTimeStamp(LocalDate.now());
         order.setStatus(Status.PREPARATION);
 
@@ -73,7 +74,7 @@ public class OrderLazyLoadingTest {
         item.setOrder(order);
         item.setProduct(bottle);
         item.setQuantity(2);
-        item.setPriceAtPurchase(10.0);
+        item.setPriceAtPurchase(new BigDecimal("10.00"));
         order.setItems(new ArrayList<>(List.of(item)));
 
         orderRepository.save(order); // cascade saves the item too

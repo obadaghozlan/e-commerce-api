@@ -23,6 +23,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -54,7 +55,7 @@ public class OrderControllerTest {
 
     @Test
     void getMyOrders_shouldReturnUnauthorized_sinceUserIsNotLoggedIn() throws Exception {
-        OrderResponseDTO orderResponseDTO = new OrderResponseDTO(1L, 10.0, Status.PREPARATION, LocalDate.now(), List.of());
+        OrderResponseDTO orderResponseDTO = new OrderResponseDTO(1L, new BigDecimal("10.00"), Status.PREPARATION, LocalDate.now(), List.of());
 
         mockMvc.perform(get("/api/orders/my-orders"))
                 .andExpect(status().isUnauthorized());
@@ -65,7 +66,7 @@ public class OrderControllerTest {
     @Test
     @WithMockUser(username = "bob")
     void getMyOrders_shouldReturnOk_sinceUserIsLoggedIn() throws Exception {
-        OrderResponseDTO orderResponseDTO = new OrderResponseDTO(1L, 10.0, Status.PREPARATION, LocalDate.now(), List.of());
+        OrderResponseDTO orderResponseDTO = new OrderResponseDTO(1L, new BigDecimal("10.00"), Status.PREPARATION, LocalDate.now(), List.of());
 
         when(orderService.getMyOrders(0, 20))
                 .thenReturn(new PageImpl<>(List.of(orderResponseDTO), PageRequest.of(0, 20), 1));
@@ -89,7 +90,7 @@ public class OrderControllerTest {
     @Test
     void purchase_shouldReturnUnauthorized_sinceUserIsNotLoggedIn() throws Exception {
 
-        OrderResponseDTO orderResponseDTO = new OrderResponseDTO(1L, 10.0, Status.PREPARATION, LocalDate.now(), List.of());
+        OrderResponseDTO orderResponseDTO = new OrderResponseDTO(1L, new BigDecimal("10.00"), Status.PREPARATION, LocalDate.now(), List.of());
         when(orderService.purchase(any())).thenReturn(orderResponseDTO);
         mockMvc.perform(post("/api/orders/purchase"))
                 .andExpect(status().isUnauthorized());
@@ -100,7 +101,7 @@ public class OrderControllerTest {
     @WithMockUser(username = "bob")
     void purchase_shouldReturnIsCreated_sinceUserIsLoggedIn() throws Exception {
 
-        OrderResponseDTO orderResponseDTO = new OrderResponseDTO(1L, 10.0, Status.PREPARATION, LocalDate.now(), List.of());
+        OrderResponseDTO orderResponseDTO = new OrderResponseDTO(1L, new BigDecimal("10.00"), Status.PREPARATION, LocalDate.now(), List.of());
 
         when(orderService.purchase(any())).thenReturn(orderResponseDTO);
 
@@ -171,7 +172,7 @@ public class OrderControllerTest {
     @WithMockUser(roles = "ADMIN")
     void updateStatus_shouldReturnUpdatedOrder_sinceLoggedInUserIsAdmin() throws Exception {
         when(orderService.updateStatus(any(), any()))
-                .thenReturn(new OrderResponseDTO(1L, 10.0, Status.TRANSIT, LocalDate.now(), List.of()));
+                .thenReturn(new OrderResponseDTO(1L, new BigDecimal("10.00"), Status.TRANSIT, LocalDate.now(), List.of()));
 
         mockMvc.perform(put("/api/orders/1/status")
                         .contentType(MediaType.APPLICATION_JSON)

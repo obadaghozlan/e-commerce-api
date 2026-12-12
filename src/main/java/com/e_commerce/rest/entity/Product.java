@@ -2,15 +2,15 @@ package com.e_commerce.rest.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 import org.hibernate.annotations.ColumnDefault;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Entity
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 public class Product {
@@ -26,7 +26,9 @@ public class Product {
     private long version;
 
     private String productName;
-    private double productPrice;
+
+    @Column(precision = 10, scale = 2)
+    private BigDecimal productPrice;
     private int stockQuantity;
     private String productDescription;
 

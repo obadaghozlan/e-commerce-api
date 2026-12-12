@@ -25,6 +25,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -68,7 +69,7 @@ public class OrderService {
         User user = userRepository.findUserByUsername(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User was not found"));
         Order order = new Order();
-        double orderTotalPrice = 0;
+        BigDecimal orderTotalPrice = BigDecimal.ZERO;
 
         ArrayList<OrderItem> orders = new ArrayList<>();
         for(int i =0; i< orderReq.items().size(); i++) {
@@ -85,7 +86,7 @@ public class OrderService {
             orderItem.setOrder(order);
 
             orders.add(orderItem);
-            orderTotalPrice += product.getProductPrice() * orderReq.items().get(i).quantity();
+            orderTotalPrice = orderTotalPrice.add(product.getProductPrice().multiply(BigDecimal.valueOf(orderReq.items().get(i).quantity())));
 
             product.setStockQuantity(product.getStockQuantity() - orderReq.items().get(i).quantity());
             productRepository.save(product);

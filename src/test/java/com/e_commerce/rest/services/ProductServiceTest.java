@@ -18,6 +18,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
@@ -44,7 +45,7 @@ public class ProductServiceTest {
     }
 
     private ProductRequestDTO request(List<Long> categoryIds) {
-        return new ProductRequestDTO("Bottle", 10.0, 5, "A bottle", categoryIds);
+        return new ProductRequestDTO("Bottle", new BigDecimal("10.00"), 5, "A bottle", categoryIds);
     }
 
     @Test
@@ -58,7 +59,7 @@ public class ProductServiceTest {
         Product saved = captor.getValue();
 
         assertEquals("Bottle", saved.getProductName());
-        assertEquals(10.0, saved.getProductPrice());
+        assertEquals(0, new BigDecimal("10.00").compareTo(saved.getProductPrice()));
         assertEquals(5, saved.getStockQuantity());
         assertEquals(1, saved.getCategories().size());
         assertEquals(List.of("Sports"), result.categories());

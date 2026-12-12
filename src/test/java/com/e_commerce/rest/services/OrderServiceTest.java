@@ -30,6 +30,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -222,7 +223,7 @@ public class OrderServiceTest {
             Product product = new Product();
             product.setProductId(prodId);
             product.setStockQuantity(10);
-            product.setProductPrice(10);
+            product.setProductPrice(new BigDecimal("10.00"));
 
             OrderItemRequestDTO item = new OrderItemRequestDTO(prodId, 2);
             OrderRequestDTO orderRequestDTO = new OrderRequestDTO(List.of(item));
@@ -231,17 +232,56 @@ public class OrderServiceTest {
             Order order = new Order();
             order.setOrderId(orderId);
             order.setUser(user);
-            order.setTotalPrice(product.getProductPrice() * 2);
+            order.setTotalPrice(product.getProductPrice().multiply(BigDecimal.valueOf(2)));
 
             when(userRepository.findUserByUsername("usertest")).thenReturn(Optional.of(user));
             when(productRepository.findByProductIdAndActiveTrue(prodId)).thenReturn(Optional.of(product));
 
             OrderResponseDTO result = orderService.purchase(orderRequestDTO);
             assertNotNull(result);
-            assertEquals(20, result.totalPrice());
+            assertEquals(0, new BigDecimal("20.00").compareTo(result.totalPrice()));
 
             verify(orderRepository).save(any());
 
+        }
+    }
+
+    @Test
+    void purchase_shouldCalculateExactTotal_withoutFloatingPointErrors() {
+        try(MockedStatic<SecurityContextHolder> mockHolder = mockStatic(SecurityContextHolder.class)) {
+            SecurityContext securityContext = mock(SecurityContext.class);
+            Authentication authentication = mock(Authentication.class);
+
+            mockHolder.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            when(securityContext.getAuthentication()).thenReturn(authentication);
+            when(authentication.getName()).thenReturn("usertest");
+
+            User user = new User();
+            user.setUsername("usertest");
+
+            // with double, 0.10 * 3 + 0.20 gives 0.5000000000000001
+            Product sticker = new Product();
+            sticker.setProductId(1L);
+            sticker.setStockQuantity(10);
+            sticker.setProductPrice(new BigDecimal("0.10"));
+
+            Product pen = new Product();
+            pen.setProductId(2L);
+            pen.setStockQuantity(10);
+            pen.setProductPrice(new BigDecimal("0.20"));
+
+            OrderRequestDTO request = new OrderRequestDTO(List.of(
+                    new OrderItemRequestDTO(1L, 3),
+                    new OrderItemRequestDTO(2L, 1)));
+
+            when(userRepository.findUserByUsername("usertest")).thenReturn(Optional.of(user));
+            when(productRepository.findByProductIdAndActiveTrue(1L)).thenReturn(Optional.of(sticker));
+            when(productRepository.findByProductIdAndActiveTrue(2L)).thenReturn(Optional.of(pen));
+
+            OrderResponseDTO result = orderService.purchase(request);
+
+            assertEquals(0, new BigDecimal("0.50").compareTo(result.totalPrice()));
+            assertEquals(0, new BigDecimal("0.10").compareTo(result.listItems().get(0).priceAtPurchase()));
         }
     }
 

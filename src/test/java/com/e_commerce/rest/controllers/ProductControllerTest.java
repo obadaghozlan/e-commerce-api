@@ -18,6 +18,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -49,7 +50,7 @@ public class ProductControllerTest {
             "{\"productName\": \"Bottle\", \"productPrice\": 10.0, \"stockQuantity\": 5, \"categoryIds\": [1]}";
 
     private final ProductResponseDTO bottle =
-            new ProductResponseDTO(1L, "Bottle", 10.0, 5, "A bottle", List.of("Sports"));
+            new ProductResponseDTO(1L, "Bottle", new BigDecimal("10.00"), 5, "A bottle", List.of("Sports"));
 
     @Test
     @WithMockUser

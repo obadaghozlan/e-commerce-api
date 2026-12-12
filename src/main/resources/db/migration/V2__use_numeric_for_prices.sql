@@ -1,0 +1,3 @@
+ALTER TABLE orders ALTER COLUMN total_price TYPE NUMERIC(10,2);
+ALTER TABLE order_item ALTER COLUMN price_at_purchase TYPE NUMERIC(10,2);
+ALTER TABLE product ALTER COLUMN product_price TYPE NUMERIC(10,2);

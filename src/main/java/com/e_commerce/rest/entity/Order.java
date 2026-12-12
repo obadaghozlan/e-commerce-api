@@ -2,15 +2,15 @@ package com.e_commerce.rest.entity;
 
 import com.e_commerce.rest.Status;
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
 @Entity
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Table(name = "orders")
@@ -19,7 +19,9 @@ public class Order {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long orderId;
-    private double totalPrice;
+
+    @Column(precision = 10, scale = 2)
+    private BigDecimal totalPrice;
     private LocalDate timeStamp;
     @Enumerated(EnumType.STRING)
     private Status status;
