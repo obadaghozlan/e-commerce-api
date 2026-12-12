@@ -23,7 +23,8 @@ A REST API for an online shop. Customers register, log in, browse products and c
 - Orders with stock checks, the price recorded at the time of purchase, and stock deducted in one transaction
 - Optimistic locking on products, so two customers buying the last item at the same time cannot both succeed
 - Soft delete for products: a deleted product disappears from the shop but stays in past orders
-- Customers only see their own orders
+- Customers only see their own orders: asking for someone else's order returns 404, so it does not reveal that the order exists
+- Prices stored as exact decimals (`BigDecimal` and `NUMERIC(10,2)`), so totals have no rounding errors
 - Paginated and sorted lists (`pageNo` and `pageSize` query parameters, at most 50 items per page)
 - Validated request bodies and consistent JSON error responses
 - Versioned database schema managed by Flyway migrations
@@ -124,6 +125,7 @@ All endpoints except `/api/auth/**` and the Swagger pages need the header `Autho
 | DELETE | `/api/categories/{id}` | Admin | Delete a category and unlink it from its products |
 | POST | `/api/orders/purchase` | Any | Place an order |
 | GET | `/api/orders/my-orders?pageNo=0&pageSize=20` | Any | List your orders, newest first |
+| GET | `/api/orders/{id}` | Any | Get one of your orders by id |
 | PUT | `/api/orders/{id}/status` | Admin | Update an order's status |
 
 Order statuses are `PREPARATION`, `TRANSIT`, `DELAY`, `DELIVERED` and `RETURNED`.
@@ -174,7 +176,7 @@ Errors come back as JSON in the form `{"message": "...", "status": 400}`:
 | 400 | Validation failed, malformed JSON, wrong parameter type, or not enough stock |
 | 401 | Missing or invalid token, or wrong credentials |
 | 403 | Logged in, but not an admin |
-| 404 | Resource not found |
+| 404 | Resource not found, or an order that belongs to another user |
 | 409 | Username already taken, or the data changed at the same time (try again) |
 
 ## Tests
@@ -205,7 +207,6 @@ src/main/java/com/e_commerce/rest
 
 ## Roadmap
 
-- `BigDecimal` for prices
-- Get a single order, and an admin list of all orders
+- An admin list of all orders
 - Integration tests with Testcontainers
 - Deployment with a public demo

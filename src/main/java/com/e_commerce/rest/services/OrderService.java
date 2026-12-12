@@ -47,6 +47,18 @@ public class OrderService {
     }
 
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public OrderResponseDTO getOrderById(Long id) {
+        String loggedUser= SecurityContextHolder.getContext().getAuthentication().getName();
+        Order order = orderRepository.findById(id).orElseThrow(
+                () -> new ResourceNotFoundException("No such order exist"));
+        if(!(order.getUser().getUsername().equals(loggedUser))) {
+            throw new ResourceNotFoundException("No such order exist");
+        }
+
+        return responseDTO(order);
+    }
+
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public Page<OrderResponseDTO> getMyOrders(int pageNo, int pageSize) {
 
         int page = Math.max(pageNo, 0);

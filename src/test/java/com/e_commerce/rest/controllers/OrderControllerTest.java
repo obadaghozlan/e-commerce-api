@@ -6,7 +6,9 @@ import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import com.e_commerce.rest.Status;
 import com.e_commerce.rest.controller.OrderController;
+import com.e_commerce.rest.dto.orderDTO.OrderItemResponseDTO;
 import com.e_commerce.rest.dto.orderDTO.OrderResponseDTO;
+import com.e_commerce.rest.exception.ResourceNotFoundException;
 import com.e_commerce.rest.security.CustomUserDetailService;
 import com.e_commerce.rest.security.JwtUtil;
 import com.e_commerce.rest.security.SecurityConfig;
@@ -224,5 +226,57 @@ public class OrderControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"items\": [{\"productId\": 1, \"quantity\": 1}]}"))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    @WithMockUser(username = "alice")
+    void getOrderById_shouldReturnOrder_whenLoggedIn() throws Exception {
+        when(orderService.getOrderById(5L)).thenReturn(new OrderResponseDTO(5L, new BigDecimal("20.00"),
+                Status.PREPARATION, LocalDate.now(), List.of(new OrderItemResponseDTO(7L, "Bottle", 2, new BigDecimal("10.00")))));
+
+        mockMvc.perform(get("/api/orders/5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(5))
+                .andExpect(jsonPath("$.listItems[0].productId").value(7));
+
+        verify(orderService).getOrderById(5L);
+    }
+
+    @Test
+    @WithMockUser(username = "mallory")
+    void getOrderById_shouldReturnNotFound_whenServiceSaysNoSuchOrder() throws Exception {
+        when(orderService.getOrderById(5L)).thenThrow(new ResourceNotFoundException("No such order exist"));
+
+        mockMvc.perform(get("/api/orders/5"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser(username = "alice")
+    void getOrderById_shouldReturnBadRequest_whenIdIsNotANumber() throws Exception {
+        mockMvc.perform(get("/api/orders/abc"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(orderService);
+    }
+
+    @Test
+    void getOrderById_shouldReturnUnauthorized_whenNotLoggedIn() throws Exception {
+        mockMvc.perform(get("/api/orders/5"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(orderService);
+    }
+
+    @Test
+    @WithMockUser(username = "alice")
+    void myOrders_shouldStillHitTheListEndpoint_notGetOrderById() throws Exception {
+        // "/my-orders" is a literal path, so Spring must prefer it over "/{id}"
+        when(orderService.getMyOrders(0, 20)).thenReturn(Page.empty());
+
+        mockMvc.perform(get("/api/orders/my-orders"))
+                .andExpect(status().isOk());
+
+        verify(orderService).getMyOrders(0, 20);
     }
 }

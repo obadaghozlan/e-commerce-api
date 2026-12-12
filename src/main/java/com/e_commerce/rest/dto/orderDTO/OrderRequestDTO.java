@@ -6,5 +6,5 @@ import jakarta.validation.constraints.NotNull;
 
 import java.util.List;
 
-public record OrderRequestDTO(@NotEmpty  @Valid List<@NotNull OrderItemRequestDTO> items) {
+public record OrderRequestDTO(@NotEmpty List<@Valid @NotNull OrderItemRequestDTO> items) {
 }

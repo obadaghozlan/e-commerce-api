@@ -4,7 +4,6 @@ import com.e_commerce.rest.Status;
 import com.e_commerce.rest.dto.orderDTO.OrderRequestDTO;
 import com.e_commerce.rest.dto.orderDTO.OrderResponseDTO;
 import com.e_commerce.rest.dto.orderDTO.UpdateStatusRequestDTO;
-import com.e_commerce.rest.entity.Order;
 import com.e_commerce.rest.services.OrderService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -25,6 +24,12 @@ public class OrderController {
 
     public OrderController(OrderService orderService) {
         this.orderService = orderService;
+    }
+
+    @GetMapping("/{id}")
+    @Operation(summary = "Get an order by an id")
+    public ResponseEntity<OrderResponseDTO> getOrderById (@PathVariable Long id) {
+        return ResponseEntity.ok(orderService.getOrderById(id));
     }
 
     @GetMapping("/my-orders")

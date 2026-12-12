@@ -317,4 +317,80 @@ public class OrderServiceTest {
         assertThrows(ResourceNotFoundException.class,
                 () -> orderService.updateStatus(99L, new UpdateStatusRequestDTO(Status.TRANSIT)));
     }
+
+    // ---------- getOrderById ----------
+
+    private Order orderOwnedBy(String username) {
+        User owner = new User();
+        owner.setUsername(username);
+
+        Product product = new Product();
+        product.setProductId(7L);
+        product.setProductName("Bottle");
+
+        OrderItem item = new OrderItem();
+        item.setId(99L); // deliberately different from the product id
+        item.setProduct(product);
+        item.setQuantity(2);
+        item.setPriceAtPurchase(new BigDecimal("10.00"));
+
+        Order order = new Order();
+        order.setOrderId(5L);
+        order.setUser(owner);
+        order.setTotalPrice(new BigDecimal("20.00"));
+        order.setStatus(Status.PREPARATION);
+        order.setItems(new ArrayList<>(List.of(item)));
+        item.setOrder(order);
+        return order;
+    }
+
+    private MockedStatic<SecurityContextHolder> loggedInAs(String username) {
+        MockedStatic<SecurityContextHolder> holder = mockStatic(SecurityContextHolder.class);
+        SecurityContext securityContext = mock(SecurityContext.class);
+        Authentication authentication = mock(Authentication.class);
+        holder.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+        when(securityContext.getAuthentication()).thenReturn(authentication);
+        when(authentication.getName()).thenReturn(username);
+        return holder;
+    }
+
+    @Test
+    void getOrderById_shouldReturnOrder_withProductIds_whenUserOwnsIt() {
+        try (MockedStatic<SecurityContextHolder> ignored = loggedInAs("alice")) {
+            when(orderRepository.findById(5L)).thenReturn(Optional.of(orderOwnedBy("alice")));
+
+            OrderResponseDTO result = orderService.getOrderById(5L);
+
+            assertEquals(5L, result.id());
+            assertEquals(0, new BigDecimal("20.00").compareTo(result.totalPrice()));
+            assertEquals(1, result.listItems().size());
+            assertEquals(7L, result.listItems().get(0).productId()); // product id, not item id 99
+            assertEquals("Bottle", result.listItems().get(0).productName());
+        }
+    }
+
+    @Test
+    void getOrderById_shouldThrowNotFound_whenOrderBelongsToAnotherUser() {
+        try (MockedStatic<SecurityContextHolder> ignored = loggedInAs("mallory")) {
+            when(orderRepository.findById(5L)).thenReturn(Optional.of(orderOwnedBy("alice")));
+
+            ResourceNotFoundException ex = assertThrows(ResourceNotFoundException.class,
+                    () -> orderService.getOrderById(5L));
+
+            // same message as a missing order, so it doesn't reveal that order 5 exists
+            assertEquals("No such order exist", ex.getMessage());
+        }
+    }
+
+    @Test
+    void getOrderById_shouldThrowNotFound_whenOrderDoesNotExist() {
+        try (MockedStatic<SecurityContextHolder> ignored = loggedInAs("alice")) {
+            when(orderRepository.findById(404L)).thenReturn(Optional.empty());
+
+            ResourceNotFoundException ex = assertThrows(ResourceNotFoundException.class,
+                    () -> orderService.getOrderById(404L));
+
+            assertEquals("No such order exist", ex.getMessage());
+        }
+    }
 }

@@ -109,4 +109,15 @@ public class OrderLazyLoadingTest {
         assertEquals("Bottle", orders.get(0).listItems().get(0).productName());
         assertEquals(2, orders.get(0).listItems().get(0).quantity());
     }
+
+    @Test
+    void getOrderById_shouldLoadItems_becauseItRunsInATransaction() {
+        Long orderId = orderRepository.findAll().get(0).getOrderId();
+
+        OrderResponseDTO order = orderService.getOrderById(orderId);
+
+        assertEquals(1, order.listItems().size());
+        assertEquals("Bottle", order.listItems().get(0).productName());
+        assertEquals(2, order.listItems().get(0).quantity());
+    }
 }
