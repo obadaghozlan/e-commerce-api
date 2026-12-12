@@ -1,167 +1,211 @@
 # E-Commerce REST API
 ![CI](https://github.com/obadaghozlan/e-commerce-api/actions/workflows/ci.yml/badge.svg)
 
-A RESTful e-commerce backend built with Spring Boot. Includes JWT authentication, role-based access control, product and category management, and a full order placement flow with stock validation.
+A REST API for an online shop. Customers register, log in, browse products and categories, place orders, and view their order history. Admins manage the catalogue and update order status.
 
----
+## Tech stack
 
-## Tech Stack
-
-- Java 25
-- Spring Boot 4.1.1
-- Spring Security with JWT (jjwt 0.12.6)
-- Spring Data JPA / Hibernate
-- PostgreSQL 18
-- Lombok
-
----
+- Java 25, Spring Boot 4.1
+- Spring Security with stateless JWT authentication (jjwt)
+- Spring Data JPA / Hibernate, PostgreSQL
+- Flyway for versioned database migrations
+- Bean Validation, centralized error handling
+- springdoc-openapi (Swagger UI)
+- JUnit 5, Mockito, MockMvc, `@DataJpaTest` (H2)
+- Docker and Docker Compose
+- GitHub Actions for continuous integration
 
 ## Features
 
-- Stateless JWT authentication with 1-hour token expiration
-- Role-based access control — `ADMIN` and `USER` roles enforced at the endpoint level
-- Full CRUD for products and categories (write operations restricted to admins)
-- Many-to-many relationship between products and categories
-- Order placement with stock availability checks, price snapshot at purchase time, and automatic stock deduction — all wrapped in a transaction
-- Users can only view their own order history
-- Consistent JSON error responses via a global exception handler
+- Register and log in; the API returns a signed JWT that expires after one hour
+- Two roles, `USER` and `ADMIN`: anyone logged in can browse and buy, only admins can change products, categories and order status
+- Products and categories with a many-to-many relationship
+- Orders with stock checks, the price recorded at the time of purchase, and stock deducted in one transaction
+- Optimistic locking on products, so two customers buying the last item at the same time cannot both succeed
+- Soft delete for products: a deleted product disappears from the shop but stays in past orders
+- Customers only see their own orders
+- Paginated and sorted lists (`pageNo` and `pageSize` query parameters, at most 50 items per page)
+- Validated request bodies and consistent JSON error responses
+- Versioned database schema managed by Flyway migrations
+- Interactive API documentation with Swagger UI
+- Automated build and tests on every push with GitHub Actions
 
----
+## Run with Docker
 
-## Getting Started
+You only need Docker, with no Java or Maven installed.
 
-### Prerequisites
-
-- Java 25+
-- PostgreSQL running locally
-- Maven
-
-### Setup
-
-1. Clone the repository
+1. Clone the repo:
 
    ```bash
-   git clone https://github.com/YOUR_USERNAME/e-commerce-api.git
-   cd e-commerce-api/rest
+   git clone https://github.com/obadaghozlan/e-commerce-api.git
+   cd e-commerce-api
    ```
 
-2. Copy the example properties file and fill in your values
+2. Create your `.env` file from the template and fill in the values:
 
    ```bash
-   cp src/main/resources/application.properties.example src/main/resources/application.properties
+   cp .env.example .env
    ```
 
-   ```properties
-   spring.datasource.url=jdbc:postgresql://localhost:5432/YOUR_DB_NAME
-   spring.datasource.username=YOUR_DB_USERNAME
-   spring.datasource.password=YOUR_DB_PASSWORD
-   jwt.secret=YOUR_BASE64_JWT_SECRET
-   ```
+   | Variable | Meaning |
+   |---|---|
+   | `DB_USERNAME` | Postgres user |
+   | `DB_PASSWORD` | Postgres password (pick any) |
+   | `JWT_SECRET` | Base64 string of at least 32 random bytes |
 
-3. Create the database
-
-   ```sql
-   CREATE DATABASE e-commercedb;
-   ```
-
-   Hibernate will auto-create all tables on first run.
-
-4. Run the application
+   Generate a secret on macOS / Linux:
 
    ```bash
-   ./mvnw spring-boot:run
+   openssl rand -base64 32
    ```
 
-   The API runs on `http://localhost:8080`.
+   Or on Windows PowerShell:
 
-5. Create an admin account
-
-   Register a user normally through the API, then promote them in the database:
-
-   ```sql
-   UPDATE _user SET role = 'ADMIN' WHERE username = 'your_username';
+   ```powershell
+   [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }))
    ```
 
----
+3. Start the app and database:
 
-## API Endpoints
+   ```bash
+   docker compose up --build
+   ```
 
-### Authentication (public)
+The API is then available at `http://localhost:8080`, and Postgres at `localhost:5434` if you want to look at the data. Stop it with `Ctrl+C`; `docker compose down` removes the containers and keeps the data, and `docker compose down -v` also deletes the database.
 
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/api/auth/register` | Register a new user |
-| POST | `/api/auth/login` | Login and get a JWT token |
+## Run locally without Docker
 
-### Products
+Requirements: JDK 25 and a running PostgreSQL with an empty `e-commercedb` database. Flyway creates the tables on the first start.
+
+```bash
+export DB_PASSWORD=your-password
+export JWT_SECRET=your-base64-secret
+./mvnw spring-boot:run
+```
+
+On Windows PowerShell, use `$env:DB_PASSWORD = "..."` and `.\mvnw spring-boot:run`. You can also put the variables in a `.env` file in the project folder, which the app reads on startup. `DB_USERNAME` defaults to `postgres` and `DB_URL` to `jdbc:postgresql://localhost:5432/e-commercedb`.
+
+## Create an admin
+
+Every new account gets the `USER` role. To try the admin endpoints, register a user and promote it in the database:
+
+```bash
+docker compose exec postgres psql -U <DB_USERNAME> -d ecommercedb \
+  -c "UPDATE _user SET role = 'ADMIN' WHERE username = 'your_username';"
+```
+
+Log in again afterwards, so the new role is in your token.
+
+## API documentation
+
+With the app running, open the interactive docs at **http://localhost:8080/swagger-ui.html**. The raw OpenAPI spec is at `http://localhost:8080/v3/api-docs`.
+
+To try the protected endpoints in Swagger UI:
+
+1. Call `POST /api/auth/register`, then `POST /api/auth/login`, and copy the `token` from the response.
+2. Click **Authorize**, paste the token (without the `Bearer ` prefix), and confirm.
+3. Call any endpoint.
+
+## API overview
+
+All endpoints except `/api/auth/**` and the Swagger pages need the header `Authorization: Bearer <token>`.
 
 | Method | Endpoint | Role | Description |
 |---|---|---|---|
-| GET | `/api/product/products` | Any | Get all products |
+| POST | `/api/auth/register` | Public | Create an account |
+| POST | `/api/auth/login` | Public | Log in, returns a JWT |
+| GET | `/api/product/products?pageNo=0&pageSize=20` | Any | List products, paginated and sorted by name |
 | POST | `/api/product/products` | Admin | Create a product |
-| PUT | `/api/product/products` | Admin | Update a product |
-| DELETE | `/api/product/products/{id}` | Admin | Delete a product |
-
-### Categories
-
-| Method | Endpoint | Role | Description |
-|---|---|---|---|
-| GET | `/api/categories` | Any | Get all categories |
+| PUT | `/api/product/products/{id}` | Admin | Update a product |
+| DELETE | `/api/product/products/{id}` | Admin | Remove a product from the shop (soft delete) |
+| GET | `/api/categories` | Any | List categories |
 | POST | `/api/categories` | Admin | Create a category |
 | PUT | `/api/categories/{id}` | Admin | Update a category |
-| DELETE | `/api/categories/{id}` | Admin | Delete a category |
-
-### Orders
-
-| Method | Endpoint | Role | Description |
-|---|---|---|---|
-| GET | `/api/orders/my-orders` | Any | Get your own orders |
+| DELETE | `/api/categories/{id}` | Admin | Delete a category and unlink it from its products |
 | POST | `/api/orders/purchase` | Any | Place an order |
-| PUT | `/api/orders/orders/{id}/status` | Admin | Update order status |
+| GET | `/api/orders/my-orders?pageNo=0&pageSize=20` | Any | List your orders, newest first |
+| PUT | `/api/orders/{id}/status` | Admin | Update an order's status |
 
----
+Order statuses are `PREPARATION`, `TRANSIT`, `DELAY`, `DELIVERED` and `RETURNED`.
 
-## Authentication
+### Example
 
-All protected endpoints require a Bearer token in the Authorization header:
+Register and log in (the password needs at least 12 characters):
 
+```bash
+curl -X POST http://localhost:8080/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Test","lastName":"User","username":"testuser","password":"password1234"}'
+
+curl -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"testuser","password":"password1234"}'
 ```
-Authorization: Bearer <your_jwt_token>
-```
 
----
+Place an order with the returned token:
 
-## Placing an Order
-
-```json
-POST /api/orders/purchase
-
-{
+```bash
+curl -X POST http://localhost:8080/api/orders/purchase \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{
     "items": [
-        { "productId": 1, "quantity": 2 },
-        { "productId": 3, "quantity": 1 }
+      {"productId": 1, "quantity": 2},
+      {"productId": 3, "quantity": 1}
     ]
-}
+  }'
 ```
 
-The server validates stock, records the price at the time of purchase, deducts stock atomically, and returns the full order summary.
-
----
-
-## Error Responses
-
-All errors follow the same structure:
+List responses are paginated:
 
 ```json
 {
-    "message": "Product not found",
-    "status": 404
+  "content": [ { "id": 1, "productName": "Bottle", "productPrice": 10.0, "...": "..." } ],
+  "page": { "size": 20, "number": 0, "totalElements": 45, "totalPages": 3 }
 }
 ```
 
-| Status | Meaning |
+### Errors
+
+Errors come back as JSON in the form `{"message": "...", "status": 400}`:
+
+| Status | When |
 |---|---|
-| 400 | Bad request (e.g. insufficient stock) |
-| 403 | Forbidden (wrong role) |
+| 400 | Validation failed, malformed JSON, wrong parameter type, or not enough stock |
+| 401 | Missing or invalid token, or wrong credentials |
+| 403 | Logged in, but not an admin |
 | 404 | Resource not found |
-| 500 | Unexpected server error |
+| 409 | Username already taken, or the data changed at the same time (try again) |
+
+## Tests
+
+```bash
+./mvnw test
+```
+
+Service tests use Mockito, controller tests use MockMvc with the real security rules, and repository tests use `@DataJpaTest`. All tests run on in-memory H2 and never touch your real database. The same tests run on every push in GitHub Actions.
+
+## Database migrations
+
+The schema is managed by Flyway. Migrations live in `src/main/resources/db/migration` as `V1__init.sql`, `V2__...sql`, and so on, and run automatically on startup. Hibernate runs with `ddl-auto=validate`, so it only checks that the entities match the schema and never changes it. To change the schema, add a new migration file and never edit one that has already been applied.
+
+## Project structure
+
+```
+src/main/java/com/e_commerce/rest
+├── controller/    REST endpoints
+├── services/      business logic
+├── repositories/  Spring Data JPA repositories
+├── entity/        JPA entities
+├── dto/           request and response objects
+├── security/      JWT filter, utilities, security config
+├── config/        OpenAPI (Swagger) config
+└── exception/     custom exceptions and global handler
+```
+
+## Roadmap
+
+- `BigDecimal` for prices
+- Get a single order, and an admin list of all orders
+- Integration tests with Testcontainers
+- Deployment with a public demo
