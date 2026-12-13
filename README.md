@@ -18,7 +18,7 @@ A REST API for an online shop. Customers register, log in, browse products and c
 ## Features
 
 - Register and log in; the API returns a signed JWT that expires after one hour
-- Two roles, `USER` and `ADMIN`: anyone logged in can browse and buy, only admins can change products, categories and order status
+- Two roles, `USER` and `ADMIN`: anyone logged in can browse and buy, only admins can change products, categories and order status, and see all orders
 - Products and categories with a many-to-many relationship
 - Orders with stock checks, the price recorded at the time of purchase, and stock deducted in one transaction
 - Optimistic locking on products, so two customers buying the last item at the same time cannot both succeed
@@ -126,6 +126,7 @@ All endpoints except `/api/auth/**` and the Swagger pages need the header `Autho
 | POST | `/api/orders/purchase` | Any | Place an order |
 | GET | `/api/orders/my-orders?pageNo=0&pageSize=20` | Any | List your orders, newest first |
 | GET | `/api/orders/{id}` | Any | Get one of your orders by id |
+| GET | `/api/orders?pageNo=0&pageSize=20` | Admin | List all orders from every customer, newest first, each with its username |
 | PUT | `/api/orders/{id}/status` | Admin | Update an order's status |
 
 Order statuses are `PREPARATION`, `TRANSIT`, `DELAY`, `DELIVERED` and `RETURNED`.
@@ -207,6 +208,5 @@ src/main/java/com/e_commerce/rest
 
 ## Roadmap
 
-- An admin list of all orders
 - Integration tests with Testcontainers
 - Deployment with a public demo

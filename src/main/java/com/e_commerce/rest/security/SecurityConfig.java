@@ -51,6 +51,7 @@ public class SecurityConfig {
                                         .requestMatchers(HttpMethod.PUT, "/api/categories/**").hasRole("ADMIN")
                                         .requestMatchers(HttpMethod.DELETE, "/api/categories/**").hasRole("ADMIN")
                                         .requestMatchers(HttpMethod.PUT, "/api/orders/**").hasRole("ADMIN")
+                                        .requestMatchers(HttpMethod.GET, "/api/orders").hasRole("ADMIN")
                                 .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

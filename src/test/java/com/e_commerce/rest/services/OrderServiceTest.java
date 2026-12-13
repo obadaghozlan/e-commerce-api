@@ -2,6 +2,7 @@ package com.e_commerce.rest.services;
 
 import com.e_commerce.rest.Status;
 import com.e_commerce.rest.dto.orderDTO.UpdateStatusRequestDTO;
+import com.e_commerce.rest.dto.orderDTO.AdminOrderResponseDTO;
 import com.e_commerce.rest.entity.OrderItem;
 import com.e_commerce.rest.dto.orderDTO.OrderItemRequestDTO;
 import com.e_commerce.rest.dto.orderDTO.OrderRequestDTO;
@@ -392,5 +393,40 @@ public class OrderServiceTest {
 
             assertEquals("No such order exist", ex.getMessage());
         }
+    }
+
+    // ---------- getAllOrders (admin) ----------
+
+    @Test
+    void getAllOrders_shouldReturnEveryOrder_eachWithItsOwnUsername() {
+        Order alicesOrder = orderOwnedBy("alice");
+        Order bobsOrder = orderOwnedBy("bob");
+        bobsOrder.setOrderId(6L);
+        when(orderRepository.findAll(any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(alicesOrder, bobsOrder)));
+
+        Page<AdminOrderResponseDTO> result = orderService.getAllOrders(0, 20);
+
+        assertEquals(2, result.getTotalElements());
+        assertEquals("alice", result.getContent().get(0).username());
+        assertEquals(5L, result.getContent().get(0).id());
+        assertEquals("bob", result.getContent().get(1).username());
+        assertEquals(6L, result.getContent().get(1).id());
+        assertEquals(7L, result.getContent().get(0).listItems().get(0).productId());
+    }
+
+    @Test
+    void getAllOrders_shouldClampPageAndSize_andSortNewestFirst() {
+        when(orderRepository.findAll(any(Pageable.class))).thenReturn(Page.empty());
+
+        orderService.getAllOrders(-3, 500);
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(orderRepository).findAll(captor.capture());
+        Pageable pageable = captor.getValue();
+        assertEquals(0, pageable.getPageNumber());
+        assertEquals(50, pageable.getPageSize());
+        assertEquals(Sort.Direction.DESC, pageable.getSort().getOrderFor("timeStamp").getDirection());
+        assertEquals(Sort.Direction.DESC, pageable.getSort().getOrderFor("orderId").getDirection());
     }
 }

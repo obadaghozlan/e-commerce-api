@@ -120,4 +120,13 @@ public class OrderLazyLoadingTest {
         assertEquals("Bottle", order.listItems().get(0).productName());
         assertEquals(2, order.listItems().get(0).quantity());
     }
+
+    @Test
+    void getAllOrders_shouldLoadItemsAndUsername_becauseItRunsInATransaction() {
+        var orders = orderService.getAllOrders(0, 20).getContent();
+
+        assertEquals(1, orders.size());
+        assertEquals("alice", orders.get(0).username());
+        assertEquals("Bottle", orders.get(0).listItems().get(0).productName());
+    }
 }

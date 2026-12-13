@@ -1,6 +1,7 @@
 package com.e_commerce.rest.controller;
 
 import com.e_commerce.rest.Status;
+import com.e_commerce.rest.dto.orderDTO.AdminOrderResponseDTO;
 import com.e_commerce.rest.dto.orderDTO.OrderRequestDTO;
 import com.e_commerce.rest.dto.orderDTO.OrderResponseDTO;
 import com.e_commerce.rest.dto.orderDTO.UpdateStatusRequestDTO;
@@ -26,11 +27,21 @@ public class OrderController {
         this.orderService = orderService;
     }
 
+
+    @GetMapping("")
+    @Operation(summary = "Get All Orders for Admin")
+    public Page<AdminOrderResponseDTO> getAllOrders (@RequestParam(defaultValue = "0") int pageNo,
+                                                     @RequestParam(defaultValue = "20") int pageSize) {
+        return orderService.getAllOrders(pageNo, pageSize);
+    }
+
     @GetMapping("/{id}")
     @Operation(summary = "Get an order by an id")
     public ResponseEntity<OrderResponseDTO> getOrderById (@PathVariable Long id) {
         return ResponseEntity.ok(orderService.getOrderById(id));
     }
+
+
 
     @GetMapping("/my-orders")
     @Operation(summary = "My orders")

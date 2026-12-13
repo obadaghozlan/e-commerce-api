@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import com.e_commerce.rest.Status;
 import com.e_commerce.rest.controller.OrderController;
+import com.e_commerce.rest.dto.orderDTO.AdminOrderResponseDTO;
 import com.e_commerce.rest.dto.orderDTO.OrderItemResponseDTO;
 import com.e_commerce.rest.dto.orderDTO.OrderResponseDTO;
 import com.e_commerce.rest.exception.ResourceNotFoundException;
@@ -278,5 +279,65 @@ public class OrderControllerTest {
                 .andExpect(status().isOk());
 
         verify(orderService).getMyOrders(0, 20);
+    }
+
+    // ---------- GET /api/orders (admin) ----------
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void getAllOrders_shouldReturnEveryOrderWithUsernames_whenAdmin() throws Exception {
+        AdminOrderResponseDTO alices = new AdminOrderResponseDTO(7L, "alice", new BigDecimal("20.00"),
+                Status.PREPARATION, LocalDate.now(), List.of());
+        AdminOrderResponseDTO bobs = new AdminOrderResponseDTO(6L, "bob", new BigDecimal("5.00"),
+                Status.TRANSIT, LocalDate.now(), List.of());
+        when(orderService.getAllOrders(0, 20))
+                .thenReturn(new PageImpl<>(List.of(alices, bobs), PageRequest.of(0, 20), 2));
+
+        mockMvc.perform(get("/api/orders")) // no page params: the defaults must kick in
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].username").value("alice"))
+                .andExpect(jsonPath("$.content[1].username").value("bob"))
+                .andExpect(jsonPath("$.page.totalElements").value(2));
+
+        verify(orderService).getAllOrders(0, 20);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void getAllOrders_shouldPassPageParamsToService() throws Exception {
+        when(orderService.getAllOrders(2, 5)).thenReturn(Page.empty());
+
+        mockMvc.perform(get("/api/orders").param("pageNo", "2").param("pageSize", "5"))
+                .andExpect(status().isOk());
+
+        verify(orderService).getAllOrders(2, 5);
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void getAllOrders_shouldReturnForbidden_whenNotAdmin() throws Exception {
+        mockMvc.perform(get("/api/orders"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(orderService);
+    }
+
+    @Test
+    void getAllOrders_shouldReturnUnauthorized_whenNotLoggedIn() throws Exception {
+        mockMvc.perform(get("/api/orders"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(orderService);
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void adminRule_shouldNotBlockUsersFromTheirOwnSingleOrder() throws Exception {
+        // the admin matcher is the exact path "/api/orders", so "/api/orders/5" must stay open to users
+        when(orderService.getOrderById(5L)).thenReturn(new OrderResponseDTO(5L, new BigDecimal("20.00"),
+                Status.PREPARATION, LocalDate.now(), List.of()));
+
+        mockMvc.perform(get("/api/orders/5"))
+                .andExpect(status().isOk());
     }
 }

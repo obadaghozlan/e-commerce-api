@@ -2,10 +2,7 @@ package com.e_commerce.rest.services;
 
 
 import com.e_commerce.rest.Status;
-import com.e_commerce.rest.dto.orderDTO.OrderItemResponseDTO;
-import com.e_commerce.rest.dto.orderDTO.OrderRequestDTO;
-import com.e_commerce.rest.dto.orderDTO.OrderResponseDTO;
-import com.e_commerce.rest.dto.orderDTO.UpdateStatusRequestDTO;
+import com.e_commerce.rest.dto.orderDTO.*;
 import com.e_commerce.rest.entity.Order;
 import com.e_commerce.rest.entity.OrderItem;
 import com.e_commerce.rest.entity.Product;
@@ -44,6 +41,23 @@ public class OrderService {
         this.productRepository = productRepository;
         this.userRepository = userRepository;
         this.orderItemRepository = orderItemRepository;
+    }
+
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public Page<AdminOrderResponseDTO> getAllOrders(int pageNo, int pageSize) {
+        int page = Math.max(pageNo, 0);
+        int size = Math.min(Math.max(pageSize,1), 50);
+
+        Pageable pageable = PageRequest.of(page,size, Sort.by("timeStamp").descending().
+                and(Sort.by("orderId").descending()));
+
+        Page<Order> orders = orderRepository.findAll(pageable);
+
+
+        return orders.map(e -> new AdminOrderResponseDTO(e.getOrderId(), e.getUser().getUsername(),
+                e.getTotalPrice(), e.getStatus(), e.getTimeStamp(), responseDTO(e).listItems()));
+
+
     }
 
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
@@ -135,4 +149,5 @@ public class OrderService {
         return new OrderResponseDTO(order.getOrderId(), order.getTotalPrice(), order.getStatus(),
                 order.getTimeStamp(), orderItemResponseDTOS);
     }
+
 }
