@@ -3,6 +3,7 @@ package com.e_commerce.rest.entity;
 import com.e_commerce.rest.Status;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.BatchSize;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
