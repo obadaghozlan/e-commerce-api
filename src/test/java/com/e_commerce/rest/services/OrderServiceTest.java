@@ -73,7 +73,6 @@ public class OrderServiceTest {
 
             User user = new User();
             user.setUsername("testuser");
-            when(userRepository.findUserByUsername("testuser")).thenReturn(Optional.of(user));
             when(orderRepository.findByUser_Username(eq("testuser"), any(Pageable.class))).thenReturn(Page.empty());
             Page<OrderResponseDTO> result = orderService.getMyOrders(0, 20);
 
@@ -100,7 +99,6 @@ public class OrderServiceTest {
             Long orderId = 1L;
             order.setOrderId(orderId);
 
-            when(userRepository.findUserByUsername("testuser")).thenReturn(Optional.of(user));
             order.setItems(new ArrayList<>());
 
             when(orderRepository.findByUser_Username(eq("testuser"), any(Pageable.class)))
@@ -127,7 +125,6 @@ public class OrderServiceTest {
 
             User user = new User();
             user.setUsername("testuser");
-            when(userRepository.findUserByUsername("testuser")).thenReturn(Optional.of(user));
             when(orderRepository.findByUser_Username(eq("testuser"), any(Pageable.class))).thenReturn(Page.empty());
 
             orderService.getMyOrders(-3, 1000);

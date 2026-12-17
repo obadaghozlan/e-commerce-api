@@ -82,9 +82,7 @@ public class OrderService {
                 and(Sort.by("orderId").descending()));
 
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
-        User user = userRepository.findUserByUsername(username).
-                orElseThrow(() -> new UsernameNotFoundException("User not found"));
-        Page<Order> response = orderRepository.findByUser_Username(user.getUsername(), pageable);
+        Page<Order> response = orderRepository.findByUser_Username(username, pageable);
         return response.map(this:: responseDTO);
     }
 
