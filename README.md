@@ -22,6 +22,7 @@ A REST API for an online shop. Customers register, log in, browse products and c
 - Products and categories with a many-to-many relationship
 - Orders with stock checks, the price recorded at the time of purchase, and stock deducted in one transaction
 - Optimistic locking on products, so two customers buying the last item at the same time cannot both succeed
+- Safe retries when placing an order: sending the same `Idempotency-Key` twice creates one order, not two
 - Soft delete for products: a deleted product disappears from the shop but stays in past orders
 - Customers only see their own orders: asking for someone else's order returns 404, so it does not reveal that the order exists
 - Prices stored as exact decimals (`BigDecimal` and `NUMERIC(10,2)`), so totals have no rounding errors
@@ -123,7 +124,7 @@ All endpoints except `/api/auth/**` and the Swagger pages need the header `Autho
 | POST | `/api/categories` | Admin | Create a category |
 | PUT | `/api/categories/{id}` | Admin | Update a category |
 | DELETE | `/api/categories/{id}` | Admin | Delete a category and unlink it from its products |
-| POST | `/api/orders/purchase` | Any | Place an order |
+| POST | `/api/orders/purchase` | Any | Place an order (optional `Idempotency-Key` header, see below) |
 | GET | `/api/orders/my-orders?pageNo=0&pageSize=20` | Any | List your orders, newest first |
 | GET | `/api/orders/{id}` | Any | Get one of your orders by id |
 | GET | `/api/orders?pageNo=0&pageSize=20` | Admin | List all orders from every customer, newest first, each with its username |
@@ -158,6 +159,24 @@ curl -X POST http://localhost:8080/api/orders/purchase \
     ]
   }'
 ```
+
+#### Safe retries
+
+If the connection drops, the client can't tell whether its order went through. To retry safely, send an `Idempotency-Key` header with a UUID, and use the same key again for the retry:
+
+```bash
+curl -X POST http://localhost:8080/api/orders/purchase \
+  -H "Authorization: Bearer <token>" \
+  -H "Idempotency-Key: 7f3c1a52-9d4e-4b8a-a1c6-2e5f80b9d713" \
+  -H "Content-Type: application/json" \
+  -d '{"items": [{"productId": 1, "quantity": 2}]}'
+```
+
+- The first request places the order. Repeating it with the same key returns that order, and stock is only deducted once.
+- Use a new key for every new order. A repeated key returns the first order, even if the items are different.
+- Keys belong to one user, so two customers can use the same key without affecting each other.
+- If two requests with the same key arrive at the same moment, a unique constraint in the database lets only one through. The other may get a 409 and can simply retry.
+- The header is optional. Without it, every request places a new order.
 
 List responses are paginated:
 
