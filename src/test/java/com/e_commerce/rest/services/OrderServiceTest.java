@@ -35,6 +35,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -163,7 +164,7 @@ public class OrderServiceTest {
             when(productRepository.findByProductIdAndActiveTrue(fakeProdId)).thenReturn(Optional.empty());
 
             assertThrows(ResourceNotFoundException.class, () -> {
-                orderService.purchase(requestDTO);
+                orderService.purchase(requestDTO, null);
             });
 
         }
@@ -196,7 +197,7 @@ public class OrderServiceTest {
             when(productRepository.findByProductIdAndActiveTrue(prodId)).thenReturn(Optional.of(product));
 
             assertThrows(InsufficientStockException.class, () -> {
-                orderService.purchase(orderRequestDTO);
+                orderService.purchase(orderRequestDTO, null);
             });
 
         }
@@ -235,7 +236,7 @@ public class OrderServiceTest {
             when(userRepository.findUserByUsername("usertest")).thenReturn(Optional.of(user));
             when(productRepository.findByProductIdAndActiveTrue(prodId)).thenReturn(Optional.of(product));
 
-            OrderResponseDTO result = orderService.purchase(orderRequestDTO);
+            OrderResponseDTO result = orderService.purchase(orderRequestDTO, null);
             assertNotNull(result);
             assertEquals(0, new BigDecimal("20.00").compareTo(result.totalPrice()));
 
@@ -276,7 +277,7 @@ public class OrderServiceTest {
             when(productRepository.findByProductIdAndActiveTrue(1L)).thenReturn(Optional.of(sticker));
             when(productRepository.findByProductIdAndActiveTrue(2L)).thenReturn(Optional.of(pen));
 
-            OrderResponseDTO result = orderService.purchase(request);
+            OrderResponseDTO result = orderService.purchase(request, null);
 
             assertEquals(0, new BigDecimal("0.50").compareTo(result.totalPrice()));
             assertEquals(0, new BigDecimal("0.10").compareTo(result.listItems().get(0).priceAtPurchase()));
@@ -425,5 +426,65 @@ public class OrderServiceTest {
         assertEquals(50, pageable.getPageSize());
         assertEquals(Sort.Direction.DESC, pageable.getSort().getOrderFor("timeStamp").getDirection());
         assertEquals(Sort.Direction.DESC, pageable.getSort().getOrderFor("orderId").getDirection());
+    }
+
+    // ---------- purchase with an idempotency key ----------
+
+    @Test
+    void purchase_shouldReturnFirstOrder_andNotTouchStock_whenKeyWasAlreadyUsed() {
+        try (MockedStatic<SecurityContextHolder> ignored = loggedInAs("alice")) {
+            UUID key = UUID.randomUUID();
+            Order firstOrder = orderOwnedBy("alice");
+            when(userRepository.findUserByUsername("alice")).thenReturn(Optional.of(firstOrder.getUser()));
+            when(orderRepository.findByUser_UsernameAndIdempotencyKey("alice", key)).thenReturn(Optional.of(firstOrder));
+
+            OrderResponseDTO result = orderService.purchase(
+                    new OrderRequestDTO(List.of(new OrderItemRequestDTO(7L, 2))), key);
+
+            assertEquals(5L, result.id()); // the complete first order, not a half-empty copy
+            assertEquals(0, new BigDecimal("20.00").compareTo(result.totalPrice()));
+            verifyNoInteractions(productRepository);
+            verify(orderRepository, never()).save(any());
+        }
+    }
+
+    @Test
+    void purchase_shouldSaveKeyOnOrder_whenKeyIsNew() {
+        try (MockedStatic<SecurityContextHolder> ignored = loggedInAs("alice")) {
+            UUID key = UUID.randomUUID();
+            stubAliceAndBottle();
+            when(orderRepository.findByUser_UsernameAndIdempotencyKey("alice", key)).thenReturn(Optional.empty());
+
+            orderService.purchase(new OrderRequestDTO(List.of(new OrderItemRequestDTO(7L, 2))), key);
+
+            ArgumentCaptor<Order> saved = ArgumentCaptor.forClass(Order.class);
+            verify(orderRepository).save(saved.capture());
+            assertEquals(key, saved.getValue().getIdempotencyKey());
+        }
+    }
+
+    @Test
+    void purchase_shouldSkipLookup_whenThereIsNoKey() {
+        try (MockedStatic<SecurityContextHolder> ignored = loggedInAs("alice")) {
+            stubAliceAndBottle();
+
+            orderService.purchase(new OrderRequestDTO(List.of(new OrderItemRequestDTO(7L, 2))), null);
+
+            verify(orderRepository, never()).findByUser_UsernameAndIdempotencyKey(any(), any());
+            verify(orderRepository).save(any());
+        }
+    }
+
+    private void stubAliceAndBottle() {
+        User alice = new User();
+        alice.setUsername("alice");
+
+        Product bottle = new Product();
+        bottle.setProductId(7L);
+        bottle.setStockQuantity(10);
+        bottle.setProductPrice(new BigDecimal("10.00"));
+
+        when(userRepository.findUserByUsername("alice")).thenReturn(Optional.of(alice));
+        when(productRepository.findByProductIdAndActiveTrue(7L)).thenReturn(Optional.of(bottle));
     }
 }

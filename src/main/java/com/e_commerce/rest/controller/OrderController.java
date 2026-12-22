@@ -15,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/orders")
@@ -54,8 +55,9 @@ public class OrderController {
 
     @PostMapping("/purchase")
     @Operation(summary = "Purchase")
-    public ResponseEntity<OrderResponseDTO> purchase(@Valid @RequestBody OrderRequestDTO orderReq) {
-        OrderResponseDTO responseDTO = orderService.purchase(orderReq);
+    public ResponseEntity<OrderResponseDTO> purchase(@Valid @RequestBody OrderRequestDTO orderReq,
+                                                     @RequestHeader(value = "idempotency-key", required = false) UUID idempotencyKey) {
+        OrderResponseDTO responseDTO = orderService.purchase(orderReq, idempotencyKey);
         return new ResponseEntity<>(responseDTO, HttpStatus.CREATED);
     }
 

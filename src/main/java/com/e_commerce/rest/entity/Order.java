@@ -3,18 +3,21 @@ package com.e_commerce.rest.entity;
 import com.e_commerce.rest.Status;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.BatchSize;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 @Entity
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-@Table(name = "orders")
+@Table(name = "orders", uniqueConstraints = @UniqueConstraint(
+        name = "idempotency_key_user_id",
+        columnNames = {"idempotency_key", "user_id"}
+))
 public class Order {
 
     @Id
@@ -33,5 +36,7 @@ public class Order {
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
     private List<OrderItem> items;
+
+    private UUID idempotencyKey;
 
 }

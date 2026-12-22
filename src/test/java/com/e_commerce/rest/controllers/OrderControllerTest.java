@@ -29,8 +29,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -94,7 +97,7 @@ public class OrderControllerTest {
     void purchase_shouldReturnUnauthorized_sinceUserIsNotLoggedIn() throws Exception {
 
         OrderResponseDTO orderResponseDTO = new OrderResponseDTO(1L, new BigDecimal("10.00"), Status.PREPARATION, LocalDate.now(), List.of());
-        when(orderService.purchase(any())).thenReturn(orderResponseDTO);
+        when(orderService.purchase(any(), any())).thenReturn(orderResponseDTO);
         mockMvc.perform(post("/api/orders/purchase"))
                 .andExpect(status().isUnauthorized());
 
@@ -106,7 +109,7 @@ public class OrderControllerTest {
 
         OrderResponseDTO orderResponseDTO = new OrderResponseDTO(1L, new BigDecimal("10.00"), Status.PREPARATION, LocalDate.now(), List.of());
 
-        when(orderService.purchase(any())).thenReturn(orderResponseDTO);
+        when(orderService.purchase(any(), any())).thenReturn(orderResponseDTO);
 
         mockMvc.perform(post("/api/orders/purchase")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -221,7 +224,7 @@ public class OrderControllerTest {
     @Test
     @WithMockUser(username = "bob")
     void purchase_shouldReturnConflict_whenStockChangedMeanwhile() throws Exception {
-        when(orderService.purchase(any())).thenThrow(new OptimisticLockingFailureException("stale"));
+        when(orderService.purchase(any(), any())).thenThrow(new OptimisticLockingFailureException("stale"));
 
         mockMvc.perform(post("/api/orders/purchase")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -339,5 +342,44 @@ public class OrderControllerTest {
 
         mockMvc.perform(get("/api/orders/5"))
                 .andExpect(status().isOk());
+    }
+
+    // ---------- Idempotency-Key header ----------
+
+    @Test
+    @WithMockUser(username = "bob")
+    void purchase_shouldPassIdempotencyKeyToService() throws Exception {
+        UUID key = UUID.randomUUID();
+
+        mockMvc.perform(post("/api/orders/purchase")
+                        .header("Idempotency-Key", key.toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\": [{\"productId\": 1, \"quantity\": 2}]}"))
+                .andExpect(status().isCreated());
+
+        verify(orderService).purchase(any(), eq(key));
+    }
+
+    @Test
+    @WithMockUser(username = "bob")
+    void purchase_shouldStillWork_withoutIdempotencyKey() throws Exception {
+        mockMvc.perform(post("/api/orders/purchase")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\": [{\"productId\": 1, \"quantity\": 2}]}"))
+                .andExpect(status().isCreated());
+
+        verify(orderService).purchase(any(), isNull());
+    }
+
+    @Test
+    @WithMockUser(username = "bob")
+    void purchase_shouldReturnBadRequest_whenIdempotencyKeyIsNotAUuid() throws Exception {
+        mockMvc.perform(post("/api/orders/purchase")
+                        .header("Idempotency-Key", "not-a-uuid")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\": [{\"productId\": 1, \"quantity\": 2}]}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(orderService);
     }
 }

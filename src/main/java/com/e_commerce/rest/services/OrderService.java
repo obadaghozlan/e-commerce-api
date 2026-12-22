@@ -26,6 +26,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class OrderService {
@@ -88,12 +90,21 @@ public class OrderService {
 
 
     @Transactional
-    public OrderResponseDTO purchase(OrderRequestDTO orderReq) {
+    public OrderResponseDTO purchase(OrderRequestDTO orderReq, UUID idempotencyKey) {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         User user = userRepository.findUserByUsername(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User was not found"));
+
+        if(idempotencyKey !=null) {
+            Optional<Order> existing = orderRepository.findByUser_UsernameAndIdempotencyKey(username, idempotencyKey);
+            if(existing.isPresent()) {
+                return responseDTO(existing.get());
+            }
+        }
+
         Order order = new Order();
         BigDecimal orderTotalPrice = BigDecimal.ZERO;
+
 
         ArrayList<OrderItem> orders = new ArrayList<>();
         for(int i =0; i< orderReq.items().size(); i++) {
@@ -120,6 +131,7 @@ public class OrderService {
         order.setStatus(Status.PREPARATION);
         order.setUser(user);
         order.setItems(orders);
+        order.setIdempotencyKey(idempotencyKey);
 
         orderRepository.save(order);
 
