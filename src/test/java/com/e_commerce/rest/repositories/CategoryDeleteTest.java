@@ -1,5 +1,6 @@
 package com.e_commerce.rest.repositories;
 
+import com.e_commerce.rest.TestContainerConfig;
 import com.e_commerce.rest.entity.Category;
 import com.e_commerce.rest.entity.Product;
 import com.e_commerce.rest.services.CategoryService;
@@ -9,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -17,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 // Runs the real delete against a database, so the join table and its foreign key are involved
 @DataJpaTest
-@Import(CategoryService.class)
+@Import({CategoryService.class, TestContainerConfig.class})
 public class CategoryDeleteTest {
 
     @Autowired
@@ -41,6 +43,7 @@ public class CategoryDeleteTest {
         Product ball = new Product();
         ball.setProductName("Ball");
         ball.setCategories(new ArrayList<>(List.of(sports)));
+        ball.setProductPrice(new BigDecimal("10.00"));
         productRepository.saveAndFlush(ball);
         entityManager.clear();
 

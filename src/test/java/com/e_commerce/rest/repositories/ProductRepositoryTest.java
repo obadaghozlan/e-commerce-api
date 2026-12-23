@@ -1,18 +1,22 @@
 package com.e_commerce.rest.repositories;
 
+import com.e_commerce.rest.TestContainerConfig;
 import com.e_commerce.rest.entity.Product;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.PageRequest;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@Import(TestContainerConfig.class)
 @DataJpaTest
 public class ProductRepositoryTest {
 
@@ -27,6 +31,7 @@ public class ProductRepositoryTest {
         Product product = new Product();
         product.setProductName("Bottle");
         product.setStockQuantity(1);
+        product.setProductPrice(new BigDecimal("10.00"));
         Long id = productRepository.saveAndFlush(product).getProductId();
         entityManager.clear();
 
@@ -48,6 +53,7 @@ public class ProductRepositoryTest {
     void save_shouldIncreaseVersion_whenProductChanges() {
         Product product = new Product();
         product.setStockQuantity(5);
+        product.setProductPrice(new BigDecimal("10.00"));
         Product saved = productRepository.saveAndFlush(product);
         long versionBefore = saved.getVersion();
 
@@ -61,6 +67,7 @@ public class ProductRepositoryTest {
     void newProduct_shouldBeActiveByDefault() {
         Product product = new Product();
         product.setProductName("Bottle");
+        product.setProductPrice(new BigDecimal("10.00"));
         Long id = productRepository.saveAndFlush(product).getProductId();
         entityManager.clear();
 
@@ -71,9 +78,11 @@ public class ProductRepositoryTest {
     void inactiveProduct_shouldBeHiddenFromActiveQueries_butKeptInTheTable() {
         Product bottle = new Product();
         bottle.setProductName("Bottle");
+        bottle.setProductPrice(new BigDecimal("10.00"));
         Product ball = new Product();
         ball.setProductName("Ball");
         ball.setActive(false);
+        ball.setProductPrice(new BigDecimal("10.00"));
         productRepository.saveAndFlush(bottle);
         Long ballId = productRepository.saveAndFlush(ball).getProductId();
         entityManager.clear();

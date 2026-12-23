@@ -1,11 +1,13 @@
 package com.e_commerce.rest.repositories;
 
 import com.e_commerce.rest.Status;
+import com.e_commerce.rest.TestContainerConfig;
 import com.e_commerce.rest.entity.Order;
 import com.e_commerce.rest.entity.User;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 
@@ -19,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@Import(TestContainerConfig.class)
 @DataJpaTest
 public class OrderRepositoryTest {
 
@@ -37,6 +40,7 @@ public class OrderRepositoryTest {
         order1.setItems(new ArrayList<>());
         order1.setTimeStamp(LocalDate.now());
         order1.setStatus(Status.PREPARATION);
+        order1.setTotalPrice(new BigDecimal("10.00"));
 
         userRepository.save(user1);
         orderRepository.save(order1);
@@ -49,6 +53,8 @@ public class OrderRepositoryTest {
         order2.setItems(new ArrayList<>());
         order2.setTimeStamp(LocalDate.now());
         order2.setStatus(Status.PREPARATION);
+        order2.setTotalPrice(new BigDecimal("10.00"));
+
 
         orderRepository.save(order2);
 

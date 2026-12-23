@@ -1,16 +1,19 @@
 package com.e_commerce.rest.repositories;
 
 
+import com.e_commerce.rest.TestContainerConfig;
 import com.e_commerce.rest.entity.User;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.context.annotation.Import;
 
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@Import(TestContainerConfig.class)
 @DataJpaTest
 public class UserRepositoryTest {
 

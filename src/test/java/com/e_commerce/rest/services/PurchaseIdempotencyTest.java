@@ -1,5 +1,6 @@
 package com.e_commerce.rest.services;
 
+import com.e_commerce.rest.TestContainerConfig;
 import com.e_commerce.rest.dto.orderDTO.OrderItemRequestDTO;
 import com.e_commerce.rest.dto.orderDTO.OrderRequestDTO;
 import com.e_commerce.rest.dto.orderDTO.OrderResponseDTO;
@@ -28,11 +29,11 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 /**
  * The whole idea in one place: clicking "Buy" twice must create one order.
- * Uses the real service and a real (H2) database. NOT_SUPPORTED means every
+ * Uses the real service and a real (PostgreSQL) database. NOT_SUPPORTED means every
  * purchase runs in its own transaction, like two separate requests.
  */
 @DataJpaTest
-@Import(OrderService.class)
+@Import({OrderService.class, TestContainerConfig.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 public class PurchaseIdempotencyTest {
 

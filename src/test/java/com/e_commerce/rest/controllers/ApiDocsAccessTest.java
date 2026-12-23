@@ -1,9 +1,11 @@
 package com.e_commerce.rest.controllers;
 
+import com.e_commerce.rest.TestContainerConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -14,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Full application context, so springdoc and the real security rules are both loaded.
  * Guards against a later SecurityConfig change hiding the API docs behind a login.
  */
+@Import(TestContainerConfig.class)
 @SpringBootTest
 @AutoConfigureMockMvc
 public class ApiDocsAccessTest {

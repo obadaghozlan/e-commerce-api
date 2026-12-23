@@ -1,6 +1,7 @@
 package com.e_commerce.rest.services;
 
 import com.e_commerce.rest.Status;
+import com.e_commerce.rest.TestContainerConfig;
 import com.e_commerce.rest.dto.orderDTO.OrderResponseDTO;
 import com.e_commerce.rest.entity.Order;
 import com.e_commerce.rest.entity.OrderItem;
@@ -38,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * call gets its own short session, exactly like a real request.
  */
 @DataJpaTest
-@Import(OrderService.class)
+@Import({OrderService.class, TestContainerConfig.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 public class OrderLazyLoadingTest {
 

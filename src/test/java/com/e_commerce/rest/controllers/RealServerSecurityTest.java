@@ -1,5 +1,6 @@
 package com.e_commerce.rest.controllers;
 
+import com.e_commerce.rest.TestContainerConfig;
 import com.e_commerce.rest.repositories.UserRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -7,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -23,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * Without "/error" in permitAll, that forward runs without the JWT and a logged-in
  * user gets 401 instead of 403. This test fails if that comes back.
  */
+@Import(TestContainerConfig.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public class RealServerSecurityTest {
 
