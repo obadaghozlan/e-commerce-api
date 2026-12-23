@@ -11,7 +11,7 @@ A REST API for an online shop. Customers register, log in, browse products and c
 - Flyway for versioned database migrations
 - Bean Validation, centralized error handling
 - springdoc-openapi (Swagger UI)
-- JUnit 5, Mockito, MockMvc, `@DataJpaTest` (H2)
+- JUnit 5, Mockito, MockMvc, Testcontainers (PostgreSQL)
 - Docker and Docker Compose
 - GitHub Actions for continuous integration
 
@@ -205,7 +205,13 @@ Errors come back as JSON in the form `{"message": "...", "status": 400}`:
 ./mvnw test
 ```
 
-Service tests use Mockito, controller tests use MockMvc with the real security rules, and repository tests use `@DataJpaTest`. All tests run on in-memory H2 and never touch your real database. The same tests run on every push in GitHub Actions.
+The tests need Docker to be running, because the database tests start a temporary PostgreSQL container.
+
+- **Service tests** use Mockito and need no database
+- **Controller tests** use MockMvc with the real security rules
+- **Database and full application tests** use [Testcontainers](https://testcontainers.com): they run on PostgreSQL 17 with the schema built by the Flyway migrations, the same as the real application
+
+The containers are separate from the Docker Compose database, so the tests never touch your data. The same tests run on every push in GitHub Actions.
 
 ## Database migrations
 
@@ -227,5 +233,4 @@ src/main/java/com/e_commerce/rest
 
 ## Roadmap
 
-- Integration tests with Testcontainers
 - Deployment with a public demo
