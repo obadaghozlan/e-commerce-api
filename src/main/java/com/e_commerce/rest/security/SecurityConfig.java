@@ -43,7 +43,7 @@ public class SecurityConfig {
         http.csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(
                         auth -> auth.requestMatchers("/api/auth/**"
-                                , "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**", "/error").permitAll()
+                                , "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**", "/error", "/actuator/health").permitAll()
                                         .requestMatchers(HttpMethod.POST, "/api/product/**").hasRole("ADMIN")
                                         .requestMatchers(HttpMethod.PUT, "/api/product/**").hasRole("ADMIN")
                                         .requestMatchers(HttpMethod.DELETE, "/api/product/**").hasRole("ADMIN")
