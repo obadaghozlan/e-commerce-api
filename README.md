@@ -3,6 +3,19 @@
 
 A REST API for an online shop. Customers register, log in, browse products and categories, place orders, and view their order history. Admins manage the catalogue and update order status.
 
+## Live demo
+
+**[Open the API in Swagger UI](https://e-commerce-api-zym0.onrender.com/swagger-ui/index.html)**
+
+The demo runs on a free plan and sleeps when nobody uses it, so **the first request can take two to three minutes**. After that it responds normally.
+
+1. Register with `POST /api/auth/register`. Use made-up details and a password you don't use anywhere else.
+2. Log in with `POST /api/auth/login` and copy the token from the response.
+3. Click **Authorize** and paste the token.
+4. Browse the products with `GET /api/product/products` and place an order with `POST /api/orders/purchase`.
+
+The admin endpoints return 403 for normal accounts.
+
 ## Tech stack
 
 - Java 25, Spring Boot 4.1
@@ -14,6 +27,7 @@ A REST API for an online shop. Customers register, log in, browse products and c
 - JUnit 5, Mockito, MockMvc, Testcontainers (PostgreSQL)
 - Docker and Docker Compose
 - GitHub Actions for continuous integration
+- Deployed on Render, with the database on Neon
 
 ## Features
 
@@ -30,7 +44,8 @@ A REST API for an online shop. Customers register, log in, browse products and c
 - Validated request bodies and consistent JSON error responses
 - Versioned database schema managed by Flyway migrations
 - Interactive API documentation with Swagger UI
-- Automated build and tests on every push with GitHub Actions
+- Automated build and tests on every push with GitHub Actions, and automatic deployment when they pass
+- Public health endpoint (`/actuator/health`), used by the hosting platform to check the app
 
 ## Run with Docker
 
@@ -233,4 +248,4 @@ src/main/java/com/e_commerce/rest
 
 ## Roadmap
 
-- Deployment with a public demo
+- Order notifications through a message broker
