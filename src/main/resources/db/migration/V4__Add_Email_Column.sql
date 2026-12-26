@@ -1,0 +1,2 @@
+ALTER TABLE _user ADD COLUMN email VARCHAR(255);
+ALTER TABLE _user ADD CONSTRAINT user_email_unique UNIQUE (email);

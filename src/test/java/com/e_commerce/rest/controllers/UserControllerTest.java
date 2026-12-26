@@ -43,7 +43,7 @@ public class UserControllerTest {
     private CustomUserDetailService customUserDetailService;
 
     private static final String VALID_REGISTRATION =
-            "{\"name\": \"Test\", \"lastName\": \"User\", \"username\": \"usertest\", \"password\": \"passwordtest123\"}";
+            "{\"name\": \"Test\", \"email\": \"test@example.com\", \"lastName\": \"User\", \"username\": \"usertest\", \"password\": \"passwordtest123\"}";
 
     @Test
     void register_shouldReturnCreated_whenRequestIsValid() throws Exception {
@@ -81,7 +81,7 @@ public class UserControllerTest {
     void register_shouldReturnBadRequest_whenPasswordIsTooShort() throws Exception {
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\": \"Test\", \"username\": \"usertest\", \"password\": \"short\"}"))
+                        .content("{\"name\": \"Test\", \"email\": \"test@example.com\", \"username\": \"usertest\", \"password\": \"short\"}"))
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(userService);

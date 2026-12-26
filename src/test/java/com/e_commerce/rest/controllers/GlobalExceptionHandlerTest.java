@@ -103,6 +103,6 @@ public class GlobalExceptionHandlerTest {
     }
 
     private String registrationWithPassword(String password) {
-        return "{\"name\": \"Test\", \"lastName\": \"User\", \"username\": \"usertest\", \"password\": \"" + password + "\"}";
+        return "{\"name\": \"Test\", \"email\": \"test@example.com\", \"lastName\": \"User\", \"username\": \"usertest\", \"password\": \"" + password + "\"}";
     }
 }

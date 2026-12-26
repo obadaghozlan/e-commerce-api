@@ -46,7 +46,7 @@ public class UserServiceTest {
     private UserService userService;
 
     private final RegisterRequestDTO registerRequest =
-            new RegisterRequestDTO("Test", "User", "usertest", "passwordtest123");
+            new RegisterRequestDTO("Test", "test@example.com", "User", "usertest", "passwordtest123");
 
     private final LoginRequestDTO loginRequest =
             new LoginRequestDTO("usertest", "passwordtest123");
@@ -64,6 +64,7 @@ public class UserServiceTest {
         assertNull(saved.getId());
         assertEquals("Test", saved.getName());
         assertEquals("User", saved.getLastName());
+        assertEquals("test@example.com", saved.getEmail());
         assertEquals("usertest", saved.getUsername());
         assertEquals("hashed_password", saved.getPassword());
         assertEquals(Role.USER, saved.getRole());

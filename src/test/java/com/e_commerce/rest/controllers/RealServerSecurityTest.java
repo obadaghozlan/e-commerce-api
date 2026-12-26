@@ -45,7 +45,7 @@ public class RealServerSecurityTest {
     void registerAndLogIn() throws Exception {
         String credentials = "{\"username\":\"" + USERNAME + "\",\"password\":\"" + PASSWORD + "\"}";
         post("/api/auth/register",
-                "{\"name\":\"Real\",\"lastName\":\"Server\",\"username\":\"" + USERNAME + "\",\"password\":\"" + PASSWORD + "\"}",
+                "{\"name\":\"Real\",\"email\":\"real@example.com\",\"lastName\":\"Server\",\"username\":\"" + USERNAME + "\",\"password\":\"" + PASSWORD + "\"}",
                 null);
 
         HttpResponse<String> login = post("/api/auth/login", credentials, null);
