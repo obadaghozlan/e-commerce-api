@@ -5,6 +5,7 @@ import com.e_commerce.rest.dto.productDTO.ProductResponseDTO;
 import com.e_commerce.rest.security.CustomUserDetailService;
 import com.e_commerce.rest.security.JwtUtil;
 import com.e_commerce.rest.security.SecurityConfig;
+import com.e_commerce.rest.services.DescriptionService;
 import com.e_commerce.rest.services.ProductService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,6 +40,9 @@ public class ProductControllerTest {
 
     @MockitoBean
     private ProductService productService;
+
+    @MockitoBean
+    private DescriptionService descriptionService;
 
     @MockitoBean
     private JwtUtil jwtUtil;

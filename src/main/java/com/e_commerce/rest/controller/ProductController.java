@@ -1,9 +1,12 @@
 package com.e_commerce.rest.controller;
 
 
+import com.e_commerce.rest.dto.productDTO.DescriptionRequestDTO;
+import com.e_commerce.rest.dto.productDTO.DescriptionResponseDTO;
 import com.e_commerce.rest.dto.productDTO.ProductRequestDTO;
 import com.e_commerce.rest.dto.productDTO.ProductResponseDTO;
 import com.e_commerce.rest.entity.Product;
+import com.e_commerce.rest.services.DescriptionService;
 import com.e_commerce.rest.services.ProductService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -22,9 +25,12 @@ import java.util.List;
 public class ProductController {
 
     private final ProductService productService;
+    private final DescriptionService descriptionService;
 
-    public ProductController(ProductService productService) {
+
+    public ProductController(ProductService productService, DescriptionService descriptionService) {
         this.productService = productService;
+        this.descriptionService = descriptionService;
     }
 
     @GetMapping("/products")
@@ -52,6 +58,12 @@ public class ProductController {
     public ResponseEntity<Void> deleteProduct(@PathVariable Long id) {
         productService.deleteProduct(id);
         return new ResponseEntity<>(HttpStatus.OK);
+    }
+
+    @PostMapping("/description")
+    @Operation(summary = "Call the description")
+    public ResponseEntity<DescriptionResponseDTO> generateDescription(@Valid @RequestBody DescriptionRequestDTO requestDTO) {
+        return ResponseEntity.ok(descriptionService.generateDescription(requestDTO));
     }
 
 }
