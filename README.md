@@ -14,7 +14,7 @@ The demo runs on a free plan and sleeps when nobody uses it, so **the first requ
 3. Click **Authorize** and paste the token.
 4. Browse the products with `GET /api/product/products` and place an order with `POST /api/orders/purchase`.
 
-The admin endpoints return 403 for normal accounts.
+The admin endpoints return 403 for normal accounts. The AI description endpoint has no model available in the demo, so it only works when you run the project yourself.
 
 ## Tech stack
 
@@ -23,6 +23,7 @@ The admin endpoints return 403 for normal accounts.
 - Spring Data JPA / Hibernate, PostgreSQL
 - Flyway for versioned database migrations
 - Bean Validation, centralized error handling
+- Spring AI with Ollama for generated product descriptions
 - springdoc-openapi (Swagger UI)
 - JUnit 5, Mockito, MockMvc, Testcontainers (PostgreSQL)
 - Docker and Docker Compose
@@ -39,6 +40,7 @@ The admin endpoints return 403 for normal accounts.
 - Safe retries when placing an order: sending the same `Idempotency-Key` twice creates one order, not two
 - Soft delete for products: a deleted product disappears from the shop but stays in past orders
 - Customers only see their own orders: asking for someone else's order returns 404, so it does not reveal that the order exists
+- AI-generated product descriptions: an admin sends a product name and a few keywords and gets a suggested text to check. Nothing is saved automatically
 - Prices stored as exact decimals (`BigDecimal` and `NUMERIC(10,2)`), so totals have no rounding errors
 - Paginated and sorted lists (`pageNo` and `pageSize` query parameters, at most 50 items per page)
 - Validated request bodies and consistent JSON error responses
@@ -102,6 +104,21 @@ export JWT_SECRET=your-base64-secret
 
 On Windows PowerShell, use `$env:DB_PASSWORD = "..."` and `.\mvnw spring-boot:run`. You can also put the variables in a `.env` file in the project folder, which the app reads on startup. `DB_USERNAME` defaults to `postgres` and `DB_URL` to `jdbc:postgresql://localhost:5432/e-commercedb`.
 
+## AI descriptions (optional)
+
+The description endpoint uses a language model that runs on your own computer with [Ollama](https://ollama.com), so it needs no API key and costs nothing. Without Ollama, everything else in the shop still works.
+
+1. Install Ollama from [ollama.com/download](https://ollama.com/download).
+2. Download the model (about 3.4 GB):
+
+   ```bash
+   ollama pull gemma3:4b
+   ```
+
+3. Start the app as described above.
+
+The app looks for Ollama at `http://localhost:11434`. In Docker Compose, `OLLAMA_URL` is set to `http://host.docker.internal:11434`, because `localhost` inside a container is the container itself. This address works with Docker Desktop on Windows and macOS; Docker on Linux needs extra setup.
+
 ## Create an admin
 
 Every new account gets the `USER` role. To try the admin endpoints, register a user and promote it in the database:
@@ -135,6 +152,7 @@ All endpoints except `/api/auth/**` and the Swagger pages need the header `Autho
 | POST | `/api/product/products` | Admin | Create a product |
 | PUT | `/api/product/products/{id}` | Admin | Update a product |
 | DELETE | `/api/product/products/{id}` | Admin | Remove a product from the shop (soft delete) |
+| POST | `/api/product/description` | Admin | Suggest a product description with AI (see below) |
 | GET | `/api/categories` | Any | List categories |
 | POST | `/api/categories` | Admin | Create a category |
 | PUT | `/api/categories/{id}` | Admin | Update a category |
@@ -154,7 +172,7 @@ Register and log in (the password needs at least 12 characters):
 ```bash
 curl -X POST http://localhost:8080/api/auth/register \
   -H "Content-Type: application/json" \
-  -d '{"name":"Test","lastName":"User","username":"testuser","password":"password1234"}'
+  -d '{"name":"Test","lastName":"User","email":"test@example.com","username":"testuser","password":"password1234"}'
 
 curl -X POST http://localhost:8080/api/auth/login \
   -H "Content-Type: application/json" \
@@ -193,6 +211,26 @@ curl -X POST http://localhost:8080/api/orders/purchase \
 - If two requests with the same key arrive at the same moment, a unique constraint in the database lets only one through. The other may get a 409 and can simply retry.
 - The header is optional. Without it, every request places a new order.
 
+#### AI product descriptions
+
+```bash
+curl -X POST http://localhost:8080/api/product/description \
+  -H "Authorization: Bearer <admin-token>" \
+  -H "Content-Type: application/json" \
+  -d '{"productName": "Desk Lamp", "keywords": "LED, dimmable, black"}'
+```
+
+```json
+{
+  "description": "This sleek black desk lamp features energy-efficient LED technology. Enjoy adjustable brightness with its convenient dimmable settings."
+}
+```
+
+- The text is only a suggestion. In this real answer, the model added "energy-efficient" although it was told to use only the given facts, so an admin checks the text before using it to create a product.
+- If the model can't be reached or takes longer than 30 seconds, the app tries once more and then returns 503, so the admin can write the text by hand.
+
+#### Paginated lists
+
 List responses are paginated:
 
 ```json
@@ -212,7 +250,8 @@ Errors come back as JSON in the form `{"message": "...", "status": 400}`:
 | 401 | Missing or invalid token, or wrong credentials |
 | 403 | Logged in, but not an admin |
 | 404 | Resource not found, or an order that belongs to another user |
-| 409 | Username already taken, or the data changed at the same time (try again) |
+| 409 | Username or email already taken, or the data changed at the same time (try again) |
+| 503 | The AI model is not available, or took too long |
 
 ## Tests
 
