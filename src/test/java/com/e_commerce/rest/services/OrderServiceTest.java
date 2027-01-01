@@ -245,6 +245,45 @@ public class OrderServiceTest {
         }
     }
 
+
+    @Test
+    void purchase_shouldWork_whenBuyingTheLastItems() {
+        try(MockedStatic<SecurityContextHolder> mockHolder = mockStatic(SecurityContextHolder.class)) {
+            SecurityContext securityContext = mock(SecurityContext.class);
+            Authentication authentication = mock(Authentication.class);
+
+            mockHolder.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            when(securityContext.getAuthentication()).thenReturn(authentication);
+            when(authentication.getName()).thenReturn("usertest");
+
+
+            User user = new User();
+            user.setUsername("usertest");
+
+            Long prodId = 1L;
+
+            Product product = new Product();
+            product.setProductId(prodId);
+            product.setStockQuantity(2);
+            product.setProductPrice(new BigDecimal("10.00"));
+
+            OrderItemRequestDTO item = new OrderItemRequestDTO(prodId, 2);
+            OrderRequestDTO orderRequestDTO = new OrderRequestDTO(List.of(item));
+
+
+            when(userRepository.findUserByUsername("usertest")).thenReturn(Optional.of(user));
+            when(productRepository.findByProductIdAndActiveTrue(prodId)).thenReturn(Optional.of(product));
+
+            OrderResponseDTO result = orderService.purchase(orderRequestDTO, null);
+            assertNotNull(result);
+            assertEquals(0, new BigDecimal("20.00").compareTo(result.totalPrice()));
+            assertEquals(0, product.getStockQuantity());
+
+            verify(orderRepository).save(any());
+
+        }
+    }
+
     @Test
     void purchase_shouldCalculateExactTotal_withoutFloatingPointErrors() {
         try(MockedStatic<SecurityContextHolder> mockHolder = mockStatic(SecurityContextHolder.class)) {
